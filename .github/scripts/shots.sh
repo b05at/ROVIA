@@ -35,7 +35,8 @@ adb shell am start -n $A.RadioActivity >/dev/null; sleep 5; shot radio
 go ajustes:7 6; shot einstellungen-karte; go inicio 3
 go ajustes:5 6; shot einstellungen-darstellung; go inicio 3
 go tema:claro 6; adb shell am start -n $A.PlayerActivity >/dev/null; sleep 4; shot musik-hell; adb shell input keyevent 85; sleep 2; shot musik-pause; go inicio 3
-adb shell wm size 720x1280; sleep 15; go vel:50 5; shot start-hochkant
+go tema-premium:arco 8; go vel:50 5; shot arco-mit; go pref:ar_maint=false 3; go tema-premium:arco 8; go vel:50 5; shot arco-ohne
+adb shell wm size 720x1280; sleep 15; go vel:50 5; shot arco-hochkant; go tema-premium:cristal 8; go vel:50 5; shot start-hochkant
 kill $GEO
 adb logcat -d | grep -E "FATAL EXCEPTION" -A25 | head -120 > $O/crash.txt
 adb logcat -d -s StradaOS StradaNav StradaGuard Rovia AndroidRuntime | tail -60 > $O/log.txt

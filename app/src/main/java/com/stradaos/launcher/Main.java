@@ -11935,8 +11935,9 @@ public class Main extends Activity {
         dockTop = bottomDock ? arDockY : H;
         float bottom = bottomDock ? arDockY - 12 : H - m;
         arRailY = top; arRailH = H - m - top;
-        float bw = x1 - x0, bh = bottom - top, lab = 26, cn = arConnH();
-        arMtH = 80;
+        boolean mt = arMaintOn();   // ausgeblendet: der Platz geht an Karte und Tacho
+        float bw = x1 - x0, bh = bottom - top, lab = mt ? 26 : 0, cn = arConnH();
+        arMtH = mt ? 80 : 0;
         if (!vertical) {
             float rw = Math.max(280, Math.min(360 + Math.max(0, ex) * 0.2f, bw * 0.355f));
             arCX = x0; arCW = bw - rw - gap;
@@ -11953,7 +11954,7 @@ public class Main extends Activity {
         } else {
             arCX = x0; arCW = bw;
             arPlH = showPlayer ? 150 : 0;
-            arMtH = 84;
+            arMtH = mt ? 84 : 0;
             float rowH = Math.max(Math.max(230, cn + 12 + 58), Math.min(340, bh * 0.3f));
             arGY = top;
             arGH = Math.min(420, bh - lab - arMtH - (showPlayer ? 12 + arPlH : 0) - 12 - rowH);
@@ -12500,7 +12501,10 @@ public class Main extends Activity {
 
     // ── mantenimientos: dos a la vista, los más próximos primero, con flechas ──
 
+    private boolean arMaintOn() { return prefs.getBoolean("ar_maint", true); }
+
     private void buildArcoMaint() {
+        if (!arMaintOn()) return;
         TextView h = tv("", 12.5f, MUTED, true);
         h.setText(I18n.t("Mantenimientos · próximos primero").toUpperCase(I18n.loc));
         if (SDK >= 21) h.setLetterSpacing(0.08f);   // API 21: en Android 4 la llamada cierra la app aunque sea con 0
@@ -19641,6 +19645,8 @@ public class Main extends Activity {
         if (!(Faro.ID.equals(pid) || Carbono.ID.equals(pid) || Cards.ID.equals(pid) || Cockpit.ID.equals(pid) || Arco.ID.equals(pid))) return;
         LinearLayout pn = section(body, "Ajustes de " + Prem.name(pid));
         if (Arco.ID.equals(pid)) {
+            toggle(pn, Rovia.t("Wartungshinweise anzeigen", "Show maintenance reminders"), Rovia.t("Die Karten unter dem Tacho. Aus: mehr Platz für Tacho und Karte; die Wartung bleibt in den Einstellungen", "The cards below the speedometer. Off: more room for speedometer and map; maintenance stays in the settings"),
+                arMaintOn(), new IntCb() { public void on(int i) { prefs.edit().putBoolean("ar_maint", i == 1).apply(); rebuild(); showSettings(settingsCat); } });
             // 2.55: el carro de Carbono (acostado) se ve mientras no haya foto de Tu vehículo
             final String[] acols = Carbono.CAR_COLORS;
             int aci = Math.max(0, java.util.Arrays.asList(acols).indexOf(Carbono.car(prefs.getString("carb_car", "hatch_black"))));
