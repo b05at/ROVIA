@@ -1678,7 +1678,7 @@ public class LiveMapView extends View {
             else if (!Double.isNaN(dLat)) drawMarker(c, mapX(dLon, fx, cx, ts, n), mapY(dLat, fy, cy, ts, n), false);
             if (ex && pinch != 1f) c.restore();
             if (bd) drawFade(c, w, h);
-            String attr = anyFile ? I18n.t("© colaboradores de OpenStreetMap") + " · mapsforge"
+            String attr = anyFile ? I18n.t("© colaboradores de OpenStreetMap") + (Packs.any() ? " · OpenMapTiles" : " · mapsforge")
                     : provider == 5 ? "© Esri, HERE, Garmin, © OpenStreetMap" : provider == 4 ? "© OpenStreetMap, SRTM · © OpenTopoMap" : I18n.t("© colaboradores de OpenStreetMap");
             float ax = w - text.measureText(attr) - 10 * s, ay = (Nav.active != null ? 96 : 14) * s;
             if (attrY >= 0 && (Nav.active == null || attrCenter)) { ax = attrCenter ? attrX - text.measureText(attr) / 2f : attrX + leftInset; ay = attrY; }

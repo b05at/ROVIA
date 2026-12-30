@@ -35,7 +35,7 @@ jobs:
           api-level: 30
           arch: x86_64
           target: default
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -skin 1280x720
           emulator-boot-timeout: 900
           script: bash .github/scripts/shots.sh
       - name: Ablegen

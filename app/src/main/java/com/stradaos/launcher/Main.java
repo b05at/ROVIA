@@ -7751,6 +7751,7 @@ public class Main extends Activity {
         if (crPanel != null) {
             int v = on ? View.INVISIBLE : View.VISIBLE;
             for (View x : new View[]{crPill, crCtl, crStripBox, crObdBox}) if (x != null && x.getVisibility() != View.GONE) x.setVisibility(v);
+            if (v == View.VISIBLE && Prem.cristal()) crStripFit();
             if (crCtl != null && liveMap == null) crCtl.setVisibility(View.GONE);
             if (crNavBox != null) crNavBox.setAlpha(on ? 0 : 1);
             if (crSearch != null) { crSearch.setAlpha(on ? 0 : 1); crSearch.setEnabled(!on); }
@@ -8549,7 +8550,7 @@ public class Main extends Activity {
             String fn = target.startsWith("fn:") ? target.substring(3) : "apps";
             z = isz * 0.56f;
             if ("apps".equals(fn)) { Faro.Icon a = new Faro.Icon(this, Faro.I_APPS, Cristal.text(LIGHT)); a.setStroke(2f); ic = a; }
-            else ic = crIcon("nav".equals(fn) ? "navigation" : dockFn(fn)[2], z, Cristal.text(LIGHT));
+            else ic = crIcon(dockFn(fn)[2], z, Cristal.text(LIGHT));
         }
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams((int) (z * s), (int) (z * s));
         lp.gravity = Gravity.CENTER;
@@ -9179,17 +9180,17 @@ public class Main extends Activity {
             place(f, m, 0, hh - mini, w, mini);
             rvCover = new Cristal.Cover(this, s, 10, RED);
             place(m, rvCover, 10, 10, 60, 60);
-            rvTitle = crTv("", 16, false, false);
+            rvTitle = crTv("", 15, false, false);
             rvArtist = crTv("", 13, true, false);
-            float tw = w - 82 - 2 * 52 - 8, f1 = Math.max(1, FONT);
-            place(m, rvTitle, 82, 40 - 22 * f1, tw, 21 * f1);
-            place(m, rvArtist, 82, 43, tw, 18 * f1);
+            float tw = w - 80 - 2 * 46 - 6, f1 = Math.max(1, FONT);
+            place(m, rvTitle, 80, 40 - 22 * f1, tw, 21 * f1);
+            place(m, rvArtist, 80, 43, tw, 18 * f1);
             FrameLayout pl = crBtn("play_arrow", 52, 32, null, Cristal.text(LIGHT)), nx = crBtn("skip_next", 52, 30, null, Cristal.text(LIGHT));
             rvPlay = (ImageView) pl.getChildAt(0);
             pl.setContentDescription("Play / Pause");
             nx.setContentDescription(I18n.t("Siguiente"));
-            place(m, pl, w - 2 * 52 - 4, 14, 52, 52);
-            place(m, nx, w - 52 - 4, 14, 52, 52);
+            place(m, pl, w - 2 * 46 - 4, 17, 46, 46);
+            place(m, nx, w - 46 - 4, 17, 46, 46);
             pl.setOnClickListener(mediaClick(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE));
             nx.setOnClickListener(mediaClick(KeyEvent.KEYCODE_MEDIA_NEXT));
             m.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { crShow("music"); } });
