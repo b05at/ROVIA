@@ -23,6 +23,8 @@ final class Rovia {
         private boolean cut;
         /** Wird nur bei offenen Türen gezeigt, dann statt dieser Ansicht (z. B. der OBD-Kacheln). */
         View instead;
+        /** Front nach links statt nach rechts (Arco). */
+        boolean toLeft;
         private Bitmap top;
         private final Path path = new Path();
         private final Paint dp = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -57,7 +59,7 @@ final class Rovia {
             if (top == null) return;
             c.save();
             c.translate(getWidth() / 2f, room / 2f);
-            c.rotate(-90);
+            c.rotate(toLeft ? 90 : -90);
             c.scale(k, k);
             c.translate(-260, -500);
             int m = Doors.open;

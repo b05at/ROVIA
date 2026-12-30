@@ -229,8 +229,8 @@ final class Arco {
             c.drawText(mph ? "mph" : "km/h", cx, 242, up);
             // límite de la vía
             if (limit > 0) {   // groß neben dem Bogen, auf der Karte klein darin; ohne Rot: bei Überschreitung orange gefüllt
-                float q = Math.max(0f, Math.min(1f, (g - 0.6f) / 0.4f));
-                float lx = 396 + 116 * q, ly = 221 - 18 * q, lr = 25 + 11 * q;
+                boolean big = g > 0.8f;   // klein: links unten im Bogen, rechts sitzt der Griff für die Größe
+                float lx = big ? 512 : 177, ly = big ? 203 : 223, lr = big ? 36 : 27;
                 boolean over = ok && v > limit + 0.5f;
                 p.setStyle(Paint.Style.FILL);
                 p.setColor(over ? 0xFFFFA51F : 0xFFFDFDFE);

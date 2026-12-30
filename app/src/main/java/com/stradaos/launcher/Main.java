@@ -12804,6 +12804,11 @@ public class Main extends Activity {
         }
         View car = new Arco.Car(this, photo, cut, Carbono.car(prefs.getString("carb_car", "hatch_black")), LIGHT, RED);
         place(card, car, p - 4, textB, pw, ph);
+        rvCar = new Rovia.Car(this, Carbono.car(prefs.getString("carb_car", "hatch_black")), LIGHT);
+        rvCar.toLeft = true;
+        rvCar.instead = car;
+        place(card, rvCar, p - 4, textB, pw, ph);
+        rvCar.doors();
         car.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { showSettings(C_VEHICLE); } });
         car.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) { photoMenu(); return true; } });
         card.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { showSettings(C_VEHICLE); } });
@@ -13209,6 +13214,20 @@ public class Main extends Activity {
             try { d.dismiss(); } catch (Throwable ignored) { }
             rvDoorsLearn(codes, at + 1);
         }});
+    }
+
+    /** Einstellungen der Türanzeige, für ROVIA und Arco. */
+    private void rvDoorRows(LinearLayout pn) {
+        toggle(pn, Rovia.t("Offene Türen anzeigen", "Show open doors"), Doors.state, Doors.on(prefs),
+            new IntCb() { public void on(int i) { prefs.edit().putBoolean("rv_doors", i == 1).apply(); rvDoorsStart(); showSettings(settingsCat); } });
+        if (Doors.on(prefs)) {
+            toggle(pn, Rovia.t("Links und rechts tauschen", "Swap left and right"), Rovia.t("Falls die falsche Seite aufgeht", "If the wrong side opens"), prefs.getBoolean("rv_doors_swap", false),
+                new IntCb() { public void on(int i) { prefs.edit().putBoolean("rv_doors_swap", i == 1).apply(); rvDoorsStart(); showSettings(settingsCat); } });
+            row(pn, Rovia.t("Türen anlernen", "Learn doors"), Rovia.t("Falls keine oder die falsche Tür angezeigt wird", "If no door or the wrong one shows"), null,
+                new Runnable() { public void run() { rvDoorsLearn(new int[]{-1, -1, -1, -1, -1, -1}, 0); } });
+            row(pn, Rovia.t("Türfenster des Radios ausschalten", "Turn off the head unit's door window"), Rovia.t("So geht es in den Werkseinstellungen", "How to do it in the factory settings"), null,
+                new Runnable() { public void run() { rvDoorsPopupHelp(); } });
+        }
     }
 
     private void rvDoorsPopupHelp() {
@@ -19626,16 +19645,7 @@ public class Main extends Activity {
                 }});
             row(pn, "Color del carro", null, I18n.t(Carbono.CAR_NAMES[java.util.Arrays.asList(Carbono.CAR_COLORS).indexOf(Carbono.car(prefs.getString("carb_car", "hatch_black")))]),
                 new Runnable() { public void run() { chooseCarbCar(); } });
-            toggle(pn, Rovia.t("Offene Türen anzeigen", "Show open doors"), Doors.state, Doors.on(prefs),
-                new IntCb() { public void on(int i) { prefs.edit().putBoolean("rv_doors", i == 1).apply(); rvDoorsStart(); showSettings(settingsCat); } });
-            if (Doors.on(prefs)) {
-                toggle(pn, Rovia.t("Links und rechts tauschen", "Swap left and right"), Rovia.t("Falls die falsche Seite aufgeht", "If the wrong side opens"), prefs.getBoolean("rv_doors_swap", false),
-                    new IntCb() { public void on(int i) { prefs.edit().putBoolean("rv_doors_swap", i == 1).apply(); rvDoorsStart(); showSettings(settingsCat); } });
-                row(pn, Rovia.t("Türen anlernen", "Learn doors"), Rovia.t("Falls keine oder die falsche Tür angezeigt wird", "If no door or the wrong one shows"), null,
-                    new Runnable() { public void run() { rvDoorsLearn(new int[]{-1, -1, -1, -1, -1, -1}, 0); } });
-                row(pn, Rovia.t("Türfenster des Radios ausschalten", "Turn off the head unit's door window"), Rovia.t("So geht es in den Werkseinstellungen", "How to do it in the factory settings"), null,
-                    new Runnable() { public void run() { rvDoorsPopupHelp(); } });
-            }
+            rvDoorRows(pn);
             row(pn, Rovia.t("Eigenes Autofoto", "Your own car photo"), Rovia.t("Ersetzt die Zeichnung in der Fahransicht; am schönsten als PNG ohne Hintergrund", "Replaces the drawing in the driving view; best as a PNG without background"),
                 CarPhoto.load(this) != null ? Rovia.t("Gewählt", "Chosen") : Rovia.t("Keines", "None"), new Runnable() { public void run() { photoMenu(); } });
             toggle(pn, Rovia.t("Auto auf der Karte", "Car on the map"), Rovia.t("Dein Auto statt des Pfeils", "Your car instead of the arrow"),
@@ -19647,6 +19657,7 @@ public class Main extends Activity {
         if (Arco.ID.equals(pid)) {
             toggle(pn, Rovia.t("Wartungshinweise anzeigen", "Show maintenance reminders"), Rovia.t("Die Karten unter dem Tacho. Aus: mehr Platz für Tacho und Karte; die Wartung bleibt in den Einstellungen", "The cards below the speedometer. Off: more room for speedometer and map; maintenance stays in the settings"),
                 arMaintOn(), new IntCb() { public void on(int i) { prefs.edit().putBoolean("ar_maint", i == 1).apply(); rebuild(); showSettings(settingsCat); } });
+            rvDoorRows(pn);
             // 2.55: el carro de Carbono (acostado) se ve mientras no haya foto de Tu vehículo
             final String[] acols = Carbono.CAR_COLORS;
             int aci = Math.max(0, java.util.Arrays.asList(acols).indexOf(Carbono.car(prefs.getString("carb_car", "hatch_black"))));
