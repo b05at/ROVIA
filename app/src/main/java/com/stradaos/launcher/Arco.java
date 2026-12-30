@@ -228,22 +228,21 @@ final class Arco {
             up.setColor(muted);
             c.drawText(mph ? "mph" : "km/h", cx, 242, up);
             // límite de la vía
-            if (limit > 0) {
-                float lx = cx + 116, ly = 222, lr = 20;
+            if (limit > 0) {   // groß neben dem Bogen, auf der Karte klein darin; ohne Rot: bei Überschreitung orange gefüllt
+                float q = Math.max(0f, Math.min(1f, (g - 0.6f) / 0.4f));
+                float lx = 396 + 116 * q, ly = 221 - 18 * q, lr = 25 + 11 * q;
                 boolean over = ok && v > limit + 0.5f;
                 p.setStyle(Paint.Style.FILL);
-                p.setColor(over ? 0xFFD92B2B : 0xFFFDFDFE);
+                p.setColor(over ? 0xFFFFA51F : 0xFFFDFDFE);
                 c.drawCircle(lx, ly, lr, p);
-                if (!over) {
-                    p.setStyle(Paint.Style.STROKE);
-                    p.setStrokeWidth(4);
-                    p.setColor(0xFFD92B2B);
-                    c.drawCircle(lx, ly, lr - 2, p);
-                }
-                up.setTextSize(limit >= 100 ? 15 : 17);
-                up.setColor(over ? 0xFFFFFFFF : 0xFF15171B);
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(lr * 0.13f);
+                p.setColor(over ? 0xFFC97800 : 0xFF3A404A);
+                c.drawCircle(lx, ly, lr * 0.935f, p);
+                up.setTextSize(lr * (limit >= 100 ? 0.86f : 1.02f));
+                up.setColor(0xFF15171B);
                 up.setFakeBoldText(true);
-                c.drawText(String.valueOf(limit), lx, ly + 6, up);
+                c.drawText(String.valueOf(limit), lx, ly - (up.ascent() + up.descent()) / 2, up);
                 up.setFakeBoldText(false);
             }
             c.restore();
