@@ -4,7 +4,7 @@ shot() { adb shell screencap -p /data/local/tmp/s.png; adb pull /data/local/tmp/
 go() { adb shell "am start -n $A.Main --es prueba '$1'" >/dev/null; sleep ${2:-4}; }
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell settings put system screen_off_timeout 3600000
-adb shell wm size 1280x720; adb shell wm density 160; sleep 4
+adb shell settings put system time_12_24 24; adb shell wm size 1280x720; adb shell wm density 160; sleep 4
 adb push musik /sdcard/Music/ >/dev/null
 adb install -r -g rovia.apk | tail -1
 adb shell cmd notification allow_listener $A.MediaListener
@@ -23,21 +23,21 @@ adb push app/src/main/assets/carbono/car_hatch_black.png /data/local/tmp/f.png >
 go tema:claro 6; go vel:50 5; shot start-foto; adb shell run-as $P rm files/car_custom.png; go tema:oscuro 6
 go cristal:music 3; go vel:50 3; shot player-karte
 go cristal:car 2; go cristal:ocultar 5; go vel:50 3; shot nur-karte; go cristal:mostrar 4
-go 'nav-ir:48.2082,16.3738,Wien' 28; go vel:50 3; shot navigation; go nav-salir 4
+go vel:50 2; go 'nav-ir:48.2082,16.3738,Wien' 20; shot routenwahl; go pref:nav_alternatives=false 3; go 'nav-ir:48.2082,16.3738,Wien' 20; go vel:50 3; shot navigation; go nav-salir 4
 adb shell svc wifi disable; adb shell svc data disable; sleep 5
 go 'nav-ir:47.5036,16.5045,Oberpullendorf' 12; go vel:50 3; shot navigation-offline; go nav-salir 4
 adb shell svc wifi enable; adb shell svc data enable; sleep 6
 adb shell am start -n $A.PlayerActivity >/dev/null; sleep 4; shot musik-titel
 adb shell input tap 550 44; sleep 4; shot musik-alben
 adb shell input tap 778 44; sleep 3; shot musik-ordner; adb shell input tap 463 44; sleep 2
-adb shell am start -n $A.MapsActivity >/dev/null; sleep 8; shot karten
+go inicio 2; go karten-seite 9; shot karten
 adb shell am start -n $A.RadioActivity >/dev/null; sleep 5; shot radio
 go ajustes:7 6; shot einstellungen-karte; go inicio 3
-go ajustes:0 6; shot einstellungen-0; go ajustes:4 6; shot einstellungen-4; go inicio 3
-go tema:claro 6; adb shell am start -n $A.PlayerActivity >/dev/null; sleep 4; shot musik-hell; go inicio 3
+go ajustes:5 6; shot einstellungen-darstellung; go inicio 3
+go tema:claro 6; adb shell am start -n $A.PlayerActivity >/dev/null; sleep 4; shot musik-hell; adb shell input keyevent 85; sleep 2; shot musik-pause; go inicio 3
 adb shell wm size 720x1280; sleep 15; go vel:50 5; shot start-hochkant
 kill $GEO
 adb logcat -d | grep -E "FATAL EXCEPTION" -A25 | head -120 > $O/crash.txt
-adb logcat -d -s StradaOS StradaGuard Rovia AndroidRuntime | tail -60 > $O/log.txt
+adb logcat -d -s StradaOS StradaNav StradaGuard Rovia AndroidRuntime | tail -60 > $O/log.txt
 adb shell run-as $P cat files/guard.txt > $O/guard.txt 2>/dev/null
 exit 0

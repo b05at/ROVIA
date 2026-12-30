@@ -2249,7 +2249,8 @@ public class LiveMapView extends View {
         // inclinación del mapa) en vez de verse flotando; en 2D, todo igual que siempre
         float k = viewTilt && !markerInMap ? (float) Math.cos(Math.toRadians(tiltV)) : 1f;
         if (k < 0.999f) c.scale(1f, Math.max(0.5f, k), x, y);
-        c.drawCircle(x, y, (markCar != null ? 30 : 22) * s, halo);
+        if (markCar != null && !Main.MAP_LIGHT) halo.setColor(0x8CB9C7E6);   // dunkles Auto auf dunkler Karte: heller Kreis
+        c.drawCircle(x, y, (markCar != null ? 31 : 22) * s, halo);
         c.rotate(rotated || Float.isNaN(dBr) ? 0 : dBr, x, y);
         if (markCar != null) {   // das eigene Auto statt des Pfeils (im Bild zeigt die Front nach unten)
             Bitmap car = Carbono.carBitmap(getContext(), markCar, Math.round(27 * s), Math.round(52 * s));
