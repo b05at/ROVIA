@@ -10,6 +10,7 @@ captures/
 
 # Claves de firma: NUNCA subirlas
 *.jks
+!keystore/rovia.jks
 *.keystore
 *.p12
 *.pem

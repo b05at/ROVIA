@@ -40,7 +40,9 @@ Fehlt dein Radio: *Einstellungen → System → Radio- und Bluetooth-App ab Werk
 
 ## Installieren
 
-Fertige Versionen erscheinen unter [Releases](https://github.com/b05at/ROVIA/releases). Bis zur ersten liegt eine Test-APK bei jedem Lauf unter [Actions](https://github.com/b05at/ROVIA/actions) (Anmeldung bei GitHub nötig).
+APK aus den [Releases](https://github.com/b05at/ROVIA/releases/latest) laden und installieren. Neue Versionen meldet ROVIA selbst.
+
+Jeder Push auf `main` baut eine signierte APK und veröffentlicht sie als Release `v1.0.<Lauf>`. Signiert wird mit `keystore/rovia.jks` oder mit einem eigenen Schlüssel über die Secrets `KEYSTORE_BASE64` und `KEYSTORE_PASSWORD` (Alias `rovia`). Der Schlüssel im Repo ist öffentlich: APKs deshalb nur von hier laden.
 
 ## Lizenz und Herkunft
 

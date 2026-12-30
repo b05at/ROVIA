@@ -1,10 +1,9 @@
 name: Bauen und veröffentlichen
-# Jeder Push auf main baut die App. Steht in app/build.gradle eine neue versionName, entsteht daraus ein Release.
+# Jeder Push auf main baut eine signierte APK und legt sie als Release v1.0.<Lauf> ab.
 on:
   push:
     branches: [ main ]
     paths-ignore: [ '**.md', 'docs/**' ]
-  pull_request:
   workflow_dispatch:
 permissions:
   contents: write
@@ -16,27 +15,24 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
-      - name: Signaturschlüssel aus den Secrets (nie im Repo)
-        if: github.event_name != 'pull_request'
-        env: { KEY: '${{ secrets.KEYSTORE_BASE64 }}' }
+      - name: Version festlegen
         run: |
-          [ -n "$KEY" ] || { echo "::warning::Ohne das Secret KEYSTORE_BASE64 gibt es kein Release."; exit 0; }
+          echo "VERSION_CODE=${{ github.run_number }}" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=1.0.${{ github.run_number }}" >> "$GITHUB_ENV"
+      - name: Eigenen Schlüssel laden, falls als Secret hinterlegt
+        env: { KEY: '${{ secrets.KEYSTORE_BASE64 }}', PW: '${{ secrets.KEYSTORE_PASSWORD }}' }
+        run: |
+          [ -n "$KEY" ] || exit 0
           echo "$KEY" | base64 -d > "$RUNNER_TEMP/rovia.jks"
           echo "ROVIA_KEYSTORE=$RUNNER_TEMP/rovia.jks" >> "$GITHUB_ENV"
+          echo "ROVIA_KEYSTORE_PASSWORD=$PW" >> "$GITHUB_ENV"
       - name: APK bauen
-        env: { ROVIA_KEYSTORE_PASSWORD: '${{ secrets.KEYSTORE_PASSWORD }}' }
         run: |
           set -o pipefail
-          ./gradlew --no-daemon assembleRelease assembleDebug 2>&1 | tee build.log || { grep -E "^e: |error:|FAILED|What went wrong" -A2 build.log | head -60 | while IFS= read -r l; do echo "::error::$l"; done; exit 1; }
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ROVIA
-          path: app/build/outputs/apk/*/*.apk
+          ./gradlew --no-daemon assembleRelease 2>&1 | tee build.log || { grep -E "^e: |error:|FAILED|What went wrong" -A2 build.log | head -60 | while IFS= read -r l; do echo "::error::$l"; done; exit 1; }
+          "$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner" verify --min-sdk-version 16 --print-certs "app/build/outputs/apk/release/ROVIA-$VERSION_NAME.apk"
       - name: Release
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && env.ROVIA_KEYSTORE != ''
-        env: { GH_TOKEN: '${{ github.token }}' }
+        env: { GH_TOKEN: '${{ github.token }}', MSG: '${{ github.event.head_commit.message }}' }
         run: |
-          V=$(grep -oP "versionName '\K[^']+" app/build.gradle)
-          gh release view "v$V" >/dev/null 2>&1 && exit 0
-          N="CHANGELOG/$V.md"; [ -f "$N" ] || { echo "ROVIA $V" > /tmp/n.md; N=/tmp/n.md; }
-          gh release create "v$V" "app/build/outputs/apk/release/ROVIA-$V.apk" --title "ROVIA $V" --notes-file "$N" --target "$GITHUB_SHA"
+          if gh release view -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then printf '%s\n' "$MSG" > notes.md; else cp CHANGELOG/1.0.0.md notes.md; fi
+          gh release create "v$VERSION_NAME" "app/build/outputs/apk/release/ROVIA-$VERSION_NAME.apk" --title "ROVIA $VERSION_NAME" --notes-file notes.md --target "$GITHUB_SHA"
