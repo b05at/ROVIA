@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="acc_desc">Lets ROVIA show the Android Auto album art and track by reading the Open Headunit notification. It reads nothing else. If you turn on «Return to ROVIA on Home», it also sees which app opens, only to return to ROVIA when the factory menu appears. It saves and sends nothing.</string>
+    <string name="acc_label">Android Auto album art</string>
+    <string name="obd_label">Vehicle</string>
+    <string name="player_label">ROVIA Music</string>
+    <string name="radio_label">ROVIA Radio</string>
+    <string name="maps_label">Offline maps</string>
+</resources>

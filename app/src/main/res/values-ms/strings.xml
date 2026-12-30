@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="acc_desc">Membolehkan ROVIA memaparkan kulit album dan trek Android Auto dengan membaca notifikasi Open Headunit. Ia tidak membaca apa-apa lagi. Jika anda menghidupkan «Kembali ke ROVIA apabila menekan Utama», ia juga melihat aplikasi yang dibuka, hanya untuk kembali ke ROVIA apabila menu kilang muncul. Ia tidak menyimpan atau menghantar apa-apa.</string>
+    <string name="acc_label">Kulit album Android Auto</string>
+    <string name="obd_label">Kenderaan</string>
+    <string name="player_label">ROVIA Music</string>
+    <string name="radio_label">ROVIA Radio</string>
+    <string name="maps_label">Offline maps</string>
+</resources>

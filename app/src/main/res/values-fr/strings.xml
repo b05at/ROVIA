@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="acc_desc">Permet à ROVIA d\'afficher la pochette et la piste d\'Android Auto en lisant la notification d\'Open Headunit. Il ne lit rien d\'autre. Si tu actives «Revenir à ROVIA avec Accueil», il voit aussi quelle app s\'ouvre, uniquement pour revenir à ROVIA quand le menu d\'usine apparaît. Il n\'enregistre et n\'envoie rien.</string>
+    <string name="acc_label">Pochette Android Auto</string>
+    <string name="obd_label">Véhicule</string>
+    <string name="player_label">ROVIA Music</string>
+    <string name="radio_label">ROVIA Radio</string>
+    <string name="maps_label">Offline maps</string>
+</resources>

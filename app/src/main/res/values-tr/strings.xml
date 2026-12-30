@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="acc_desc">ROVIA\'un Android Auto albüm kapağını ve parçayı Open Headunit bildirimini okuyarak göstermesini sağlar. Başka hiçbir şeyi okumaz. «Ana ekranda ROVIA\'a dön» özelliğini açarsan, yalnızca fabrika menüsü göründüğünde ROVIA\'a dönmek için hangi uygulamanın açıldığını da görür. Hiçbir şey kaydetmez veya göndermez.</string>
+    <string name="acc_label">Android Auto albüm kapağı</string>
+    <string name="obd_label">Araç</string>
+    <string name="player_label">ROVIA Music</string>
+    <string name="radio_label">ROVIA Radio</string>
+    <string name="maps_label">Offline maps</string>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="acc_desc">Permite que ROVIA muestre la carátula y la pista de Android Auto leyendo la notificación de Open Headunit. No lee nada más. Si activas «Volver a ROVIA al tocar Inicio», también ve qué app se abre, solo para volver a ROVIA cuando aparece el menú de fábrica. No guarda ni envía nada.</string>
+    <string name="acc_label">Carátula de Android Auto</string>
+    <string name="obd_label">Vehículo</string>
+    <string name="player_label">ROVIA Music</string>
+    <string name="radio_label">ROVIA Radio</string>
+    <string name="maps_label">Offline maps</string>
+</resources>

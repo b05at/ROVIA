@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="acc_desc">Ermöglicht ROVIA, Albumcover und Titel von Android Auto anzuzeigen, indem es die Benachrichtigung von Open Headunit liest. Sonst liest es nichts. Wenn du «Bei Home zu ROVIA zurück» einschaltest, sieht es auch, welche App sich öffnet, nur um zu ROVIA zurückzukehren, wenn das Werksmenü erscheint. Es speichert und sendet nichts.</string>
+    <string name="acc_label">Android-Auto-Albumcover</string>
+    <string name="obd_label">Fahrzeug</string>
+    <string name="player_label">ROVIA Musik</string>
+    <string name="radio_label">ROVIA Radio</string>
+    <string name="maps_label">Offline-Karten</string>
+</resources>

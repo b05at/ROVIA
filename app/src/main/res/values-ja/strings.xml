@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="acc_desc">Open Headunitの通知を読み取り、Android Autoのアルバムアートと曲名をROVIAに表示できるようにします。それ以外は読み取りません。「ホームでROVIAに戻る」をオンにすると、純正メニューが表示されたときにROVIAへ戻るため、どのアプリが開いたかも確認します。保存も送信も行いません。</string>
+    <string name="acc_label">Android Autoのアルバムアート</string>
+    <string name="obd_label">車両</string>
+    <string name="player_label">ROVIA Music</string>
+    <string name="radio_label">ROVIA Radio</string>
+    <string name="maps_label">Offline maps</string>
+</resources>

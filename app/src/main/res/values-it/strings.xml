@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="acc_desc">Permette a ROVIA di mostrare la copertina e il brano di Android Auto leggendo la notifica di Open Headunit. Non legge nient\'altro. Se attivi «Torna a ROVIA con Home», vede anche quale app si apre, solo per tornare a ROVIA quando compare il menu di fabbrica. Non salva né invia nulla.</string>
+    <string name="acc_label">Copertina di Android Auto</string>
+    <string name="obd_label">Veicolo</string>
+    <string name="player_label">ROVIA Music</string>
+    <string name="radio_label">ROVIA Radio</string>
+    <string name="maps_label">Offline maps</string>
+</resources>
