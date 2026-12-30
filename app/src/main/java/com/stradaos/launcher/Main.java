@@ -1237,7 +1237,7 @@ public class Main extends Activity {
                 }
                 else if ("nav-buscar".equals(v)) openNavSearch();
                 else if ("nav-salir".equals(v)) stopInternalNav();
-                else if ("karten-seite".equals(v)) startActivity(new Intent(this, MapsActivity.class));
+                else if ("karten-seite".equals(v)) startActivity(new Intent(Main.this, MapsActivity.class));
                 else if (v.startsWith("nav-ir:")) {
                     // nav-ir:lat,lon,nombre — solo para capturas de la revisión
                     String[] a = v.substring(7).split(",");
