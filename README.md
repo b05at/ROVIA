@@ -11,6 +11,10 @@ Auto-Launcher für Android-Autoradios im Stil moderner Elektroautos: große Kart
 | ![Alben](docs/musik-alben.png) | ![Titelliste](docs/musik-titel.png) |
 | ![Ordner](docs/musik-ordner.png) | ![Offline-Karten](docs/offline-karten.png) |
 
+Theme Arco ohne Wartungshinweise, mit Tempolimit und offenen Türen:
+
+![Theme Arco](docs/arco.png)
+
 Hochkant geht auch: [Bild](docs/hochkant.png). Alle Bilder stammen aus dem Android-Emulator; Musik und Cover darin sind erfunden.
 
 ## Was drin ist
