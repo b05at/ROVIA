@@ -155,7 +155,7 @@ object Packs {
     private val CLS = intArrayOf(10, 8, 7, 3, 1)
     private val WIDTH = floatArrayOf(4.4f, 3.4f, 2.6f, 1.7f, 0.9f)
 
-    @JvmStatic internal fun render(z: Int, x: Int, y: Int, size: Int, light: Boolean, bright: Int, style: Int): OfflineMap.RenderResult {
+    @JvmStatic @JvmName("render") internal fun render(z: Int, x: Int, y: Int, size: Int, light: Boolean, bright: Int, style: Int): OfflineMap.RenderResult {
         val pal = OfflineMap.palette(light, bright, style)
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.RGB_565)
         val c = Canvas(bmp)
