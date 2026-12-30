@@ -181,7 +181,7 @@ final class Fyt implements ServiceConnection {
 
     // ───────────────────────── transacciones AIDL (a mano, sin stubs) ─────────────────────────
 
-    private static IBinder module(IBinder tk, int id) {
+    static IBinder module(IBinder tk, int id) {
         Parcel d = Parcel.obtain(), r = Parcel.obtain();
         try {
             d.writeInterfaceToken(D_TOOLKIT);
@@ -194,7 +194,7 @@ final class Fyt implements ServiceConnection {
         } finally { d.recycle(); r.recycle(); }
     }
 
-    private static void register(IBinder m, IBinder cb, int code) {
+    static void register(IBinder m, IBinder cb, int code) {
         Parcel d = Parcel.obtain();
         try {
             d.writeInterfaceToken(D_MODULE);
@@ -206,7 +206,7 @@ final class Fyt implements ServiceConnection {
         } finally { d.recycle(); }
     }
 
-    private static void unregister(IBinder m, IBinder cb, int code) {
+    static void unregister(IBinder m, IBinder cb, int code) {
         Parcel d = Parcel.obtain();
         try {
             d.writeInterfaceToken(D_MODULE);

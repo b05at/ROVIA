@@ -44,9 +44,9 @@ public class MapsActivity extends Page implements Packs.Listener {
                 float la = launcher.getFloat("sun_lat", Float.NaN), lo = launcher.getFloat("sun_lon", Float.NaN);
                 Packs.Country c = null;
                 for (Packs.Country x : l) if (x.code.equals(want)) c = x;
+                if (c == null && !Float.isNaN(la)) c = Packs.countryAt(MapsActivity.this, l, la, lo);
                 String here = java.util.Locale.getDefault().getCountry();
                 if (c == null) for (Packs.Country x : l) if (x.code.equalsIgnoreCase(here)) c = x;
-                if (c == null && !Float.isNaN(la)) for (Packs.Country x : l) if (lo >= x.bbox[0] && la >= x.bbox[1] && lo <= x.bbox[2] && la <= x.bbox[3]) { c = x; break; }
                 final Packs.Country fc = c;
                 h.post(new Runnable() { public void run() { countries = l; if (fc == null) { choosing = true; rebuild(); } else pick(fc); } });
             } catch (final Throwable e) { fail(e); }

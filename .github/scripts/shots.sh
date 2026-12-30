@@ -20,8 +20,8 @@ adb shell input tap 800 330; sleep 6; shot musik-spielt; adb shell dumpsys media
 go tema:claro 7; go inicio 4; go vel:50 5; sleep 8; shot start-hell
 go tema:oscuro 7; go vel:50 5; sleep 8; shot start-dunkel
 adb push app/src/main/assets/carbono/car_hatch_black.png /data/local/tmp/f.png >/dev/null; adb shell "run-as $P sh -c 'cat > files/car_custom.png' < /data/local/tmp/f.png"
-go tema:claro 6; go vel:50 5; shot start-foto; adb shell run-as $P rm files/car_custom.png; go tema:oscuro 6
-go cristal:music 3; go vel:50 3; shot player-karte
+go tema:claro 6; go vel:50 5; shot start-foto; go tueren:18 3; shot tueren-hell; go tueren:0 2; adb shell run-as $P rm files/car_custom.png; go tema:oscuro 6
+go tueren:2 3; go vel:0 2; shot tueren-dunkel; go tueren:0 2; go cristal:music 3; go tueren:63 3; shot tueren-alle; go tueren:0 4; shot tueren-zu; go vel:50 3; shot player-karte
 go cristal:car 2; go cristal:ocultar 5; go vel:50 3; shot nur-karte; go cristal:mostrar 4
 go vel:50 2; go 'nav-ir:48.2082,16.3738,Wien' 20; shot routenwahl; go pref:nav_alternatives=false 3; go 'nav-ir:48.2082,16.3738,Wien' 20; go vel:50 3; shot navigation; go nav-salir 4
 adb shell svc wifi disable; adb shell svc data disable; sleep 5

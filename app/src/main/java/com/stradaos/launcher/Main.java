@@ -284,6 +284,7 @@ public class Main extends Activity {
             getContentResolver().registerContentObserver(android.provider.Settings.System.getUriFor(Fyt.CAR_MODE), false, lightsObs);
         } catch (Throwable ignored) { }
         startFyt();
+        rvDoorsStart();
         IntentFilter t = new IntentFilter(Intent.ACTION_TIME_TICK);
         t.addAction(Intent.ACTION_TIME_CHANGED);
         t.addAction(Intent.ACTION_TIMEZONE_CHANGED);
@@ -540,6 +541,7 @@ public class Main extends Activity {
         }}, "StradaObsOff").start();
         h.removeCallbacks(themeRecheck);
         stopFyt();
+        Doors.stop();
         try { unregisterReceiver(screenReceiver); } catch (Throwable ignored) { }
         try { prefs.unregisterOnSharedPreferenceChangeListener(backupWatch); } catch (Throwable ignored) { }
         try { unregisterReceiver(pkgReceiver); } catch (Exception ignored) { }
@@ -1237,6 +1239,7 @@ public class Main extends Activity {
                 }
                 else if ("nav-buscar".equals(v)) openNavSearch();
                 else if ("nav-salir".equals(v)) stopInternalNav();
+                else if (v.startsWith("tueren:")) { Doors.open = Integer.parseInt(v.substring(7)); rvDoors(Doors.open); }
                 else if ("karten-seite".equals(v)) startActivity(new Intent(Main.this, MapsActivity.class));
                 else if (v.startsWith("nav-ir:")) {
                     // nav-ir:lat,lon,nombre — solo para capturas de la revisión
@@ -9155,6 +9158,7 @@ public class Main extends Activity {
 
     /** La velocidad en grande con sus rayas y los datos del motor. */
     private void crPaneCar(FrameLayout f, float w, float hh) {
+        rvCar = null;
         crBig = null;
         rvCover = null; rvTitle = null; rvArtist = null; rvPlay = null;
         float mini = showPlayer ? 80 : 0, top = 0, left = 0, cw = w, bottom = hh - mini - (mini > 0 ? 12 : 0);
@@ -9170,9 +9174,14 @@ public class Main extends Activity {
             crTilesW = cw;
             crTilesH = bottom - top;
             place(f, crObdTiles, left, top, cw, crTilesH);
+            rvCar = new Rovia.Car(this, Carbono.car(prefs.getString("carb_car", "hatch_black")), LIGHT);
+            rvCar.instead = crObdTiles;
+            place(f, rvCar, left, top, cw, bottom - top);
+            rvCar.doors();
         } else {
             Rovia.Car car = new Rovia.Car(this, Carbono.car(prefs.getString("carb_car", "hatch_black")), LIGHT);
             place(f, car, left, top, cw, bottom - top);
+            rvCar = car;
             car.setContentDescription(I18n.t("Color del carro"));
             car.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) { rvCarMenu(); return true; } });
         }
@@ -13141,6 +13150,70 @@ public class Main extends Activity {
     }
 
     /** Elegir el color del carro de Carbono (presión larga sobre el carro o Ajustes → Personalización). */
+    private Rovia.Car rvCar;
+    private String rvTabBefore;      // Bereich, der vor dem Öffnen der Tür zu sehen war
+    private boolean rvHidBefore;
+
+    private void rvDoorsStart() {
+        Doors.start(this, prefs, new Doors.Listener() { public void onDoors(int open) { rvDoors(open); } });
+    }
+
+    /** Tür auf: das Auto zeigen, auch wenn gerade ein anderer Bereich offen ist; alles zu: zurück wie vorher. */
+    private void rvDoors(int open) {
+        if (rvCar != null) rvCar.doors();
+        if (crPanel == null || rvCar == null) { rvTabBefore = null; return; }
+        if (open != 0 && rvTabBefore == null) {
+            rvTabBefore = crTab;
+            rvHidBefore = crHid;
+            if (!"car".equals(crTab) || crHid) crShow("car");
+        } else if (open == 0 && rvTabBefore != null) {
+            String t = rvTabBefore;
+            rvTabBefore = null;
+            if (!"car".equals(crTab)) return;   // inzwischen selbst umgeschaltet
+            if (!t.equals(crTab)) crSelect(t, true);
+            if (rvHidBefore) crGo(crRight(), true, true);
+        }
+    }
+
+    private void rvDoorsLearn(final int[] codes, final int at) {
+        if (at == 0 && !Doors.canLearn()) { toast(Rovia.t("Das Anlernen geht nur auf FYT-Radios mit verbundenem Fahrzeugdienst", "Learning only works on FYT head units with the vehicle service connected")); return; }
+        if (at >= 6) {
+            Doors.save(prefs, codes);
+            rvDoorsStart();
+            toast(Rovia.t("Türen gespeichert", "Doors saved"));
+            if (settingsView != null) showSettings(settingsCat);
+            return;
+        }
+        final int[] order = {Doors.FL, Doors.FR, Doors.RL, Doors.RR, Doors.TRUNK, Doors.HOOD};
+        final int door = order[at];
+        final boolean[] done = {false};
+        final AlertDialog d = new TB(this, dlg()).raw()
+            .setTitle(Doors.name(door))
+            .setMessage(Rovia.t("Alles schließen, dann nur diese öffnen. ROVIA erkennt sie von selbst.", "Close everything, then open only this one. ROVIA detects it by itself."))
+            .setPositiveButton(Rovia.t("Überspringen", "Skip"), new DialogInterface.OnClickListener() { public void onClick(DialogInterface x, int w) {
+                done[0] = true; codes[door] = -1; rvDoorsLearn(codes, at + 1);
+            }})
+            .setNegativeButton(Rovia.t("Abbrechen", "Cancel"), new DialogInterface.OnClickListener() { public void onClick(DialogInterface x, int w) { x.cancel(); } })
+            .create();
+        d.setOnCancelListener(new DialogInterface.OnCancelListener() { public void onCancel(DialogInterface x) { done[0] = true; rvDoorsStart(); } });
+        d.show();
+        Doors.learn(new Doors.Learner() { public void onCode(int code) {
+            if (done[0]) return;
+            for (int i = 0; i < at; i++) if (codes[order[i]] == code) return;
+            done[0] = true;
+            codes[door] = code;
+            try { d.dismiss(); } catch (Throwable ignored) { }
+            rvDoorsLearn(codes, at + 1);
+        }});
+    }
+
+    private void rvDoorsPopupHelp() {
+        new TB(this, dlg()).raw().setTitle(Rovia.t("Türfenster des Radios ausschalten", "Turn off the head unit's door window"))
+            .setMessage(Rovia.t("Das Fenster kommt von einer Systemapp des Radios; nur das Radio selbst kann es abschalten.\n\nFYT: Einstellungen des Radios → Werkseinstellungen (Code oft 3368, 8888 oder 123456) → Fahrzeug- bzw. CAN-Einstellungen → «Door» oder «Türanzeige» auf AUS.\n\nDort nichts anderes ändern, vor allem nicht den CAN-Typ. Danach eine Tür öffnen: Zeigt ROVIA sie nicht mehr an, den Schalter wieder einschalten.",
+                "The window belongs to a system app of the head unit; only the head unit itself can turn it off.\n\nFYT: head unit settings → factory settings (code often 3368, 8888 or 123456) → vehicle or CAN settings → «Door» OFF.\n\nDo not change anything else there, especially not the CAN type. Then open a door: if ROVIA no longer shows it, turn the switch back on."))
+            .setPositiveButton("OK", null).show();
+    }
+
     /** Langer Druck auf das Auto: Modell und Farbe oder ein eigenes Foto. */
     private void rvCarMenu() {
         new TB(this, dlg()).raw().setTitle(Rovia.t("Dein Auto", "Your car"))
@@ -19549,6 +19622,16 @@ public class Main extends Activity {
                 }});
             row(pn, "Color del carro", null, I18n.t(Carbono.CAR_NAMES[java.util.Arrays.asList(Carbono.CAR_COLORS).indexOf(Carbono.car(prefs.getString("carb_car", "hatch_black")))]),
                 new Runnable() { public void run() { chooseCarbCar(); } });
+            toggle(pn, Rovia.t("Offene Türen anzeigen", "Show open doors"), Doors.state, Doors.on(prefs),
+                new IntCb() { public void on(int i) { prefs.edit().putBoolean("rv_doors", i == 1).apply(); rvDoorsStart(); showSettings(settingsCat); } });
+            if (Doors.on(prefs)) {
+                toggle(pn, Rovia.t("Links und rechts tauschen", "Swap left and right"), Rovia.t("Falls die falsche Seite aufgeht", "If the wrong side opens"), prefs.getBoolean("rv_doors_swap", false),
+                    new IntCb() { public void on(int i) { prefs.edit().putBoolean("rv_doors_swap", i == 1).apply(); rvDoorsStart(); showSettings(settingsCat); } });
+                row(pn, Rovia.t("Türen anlernen", "Learn doors"), Rovia.t("Falls keine oder die falsche Tür angezeigt wird", "If no door or the wrong one shows"), null,
+                    new Runnable() { public void run() { rvDoorsLearn(new int[]{-1, -1, -1, -1, -1, -1}, 0); } });
+                row(pn, Rovia.t("Türfenster des Radios ausschalten", "Turn off the head unit's door window"), Rovia.t("So geht es in den Werkseinstellungen", "How to do it in the factory settings"), null,
+                    new Runnable() { public void run() { rvDoorsPopupHelp(); } });
+            }
             row(pn, Rovia.t("Eigenes Autofoto", "Your own car photo"), Rovia.t("Ersetzt die Zeichnung in der Fahransicht; am schönsten als PNG ohne Hintergrund", "Replaces the drawing in the driving view; best as a PNG without background"),
                 CarPhoto.load(this) != null ? Rovia.t("Gewählt", "Chosen") : Rovia.t("Keines", "None"), new Runnable() { public void run() { photoMenu(); } });
             toggle(pn, Rovia.t("Auto auf der Karte", "Car on the map"), Rovia.t("Dein Auto statt des Pfeils", "Your car instead of the arrow"),

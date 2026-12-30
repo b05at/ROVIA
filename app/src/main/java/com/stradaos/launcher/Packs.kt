@@ -318,9 +318,10 @@ object Packs {
             r.route(la, lo, ta, to, heading).getOrNull()?.let { return it }
         }
         for (a in packs) if (a.contains(la, lo)) for (b in packs) if (b !== a && b.country == a.country && b.contains(ta, to)) {
+            // Pakete überlappen sich am Rand, und ein Umriss kann ein anderes Land einschließen (Wien in Niederösterreich): alle Paare versuchen
             val g = roads.getOrPut(a.country) { RoadGraph.open(File(dir, "roads-${a.country}.ldm")) ?: return null }
             router = null
-            return LongRouter(Router(a.graph), Router(g), Router(b.graph)).route(la, lo, ta, to, heading).getOrNull()
+            LongRouter(Router(a.graph), Router(g), Router(b.graph)).route(la, lo, ta, to, heading).getOrNull()?.let { return it }
         }
         return null
     }
@@ -420,6 +421,26 @@ object Packs {
             Region(id, country.code, name, save.toString(), g.map, g.routes, g.search)
         }.sortedWith { x, y -> coll.compare(x.name, y.name) }
         return Index(l, o.optJSONObject("roads")?.let(::part))
+    }
+
+    /** Das Land, in dem der Standort liegt (nach den Umrissen der Pakete, denn die Rechtecke der Länder überlappen sich). */
+    @JvmStatic fun countryAt(c: Context, all: List<Country>, la: Double, lo: Double): Country? {
+        val near = all.filter { lo >= it.bbox[0] && la >= it.bbox[1] && lo <= it.bbox[2] && la <= it.bbox[3] }
+            .sortedBy { (it.bbox[2] - it.bbox[0]) * (it.bbox[3] - it.bbox[1]) }
+        if (near.size < 2) return near.firstOrNull()
+        for (k in near.take(5)) for (r in regions(c, k).regions) {
+            val shape = JSONObject(r.json).getJSONArray("shape")
+            for (n in 0 until shape.length()) {
+                val ring = shape.getJSONArray(n); var inside = false; var j = ring.length() - 1
+                for (i in 0 until ring.length()) {
+                    val a = ring.getJSONArray(i); val b = ring.getJSONArray(j); j = i
+                    val ax = a.getDouble(0); val ay = a.getDouble(1); val bx = b.getDouble(0); val by = b.getDouble(1)
+                    if ((ay > la) != (by > la) && lo < (bx - ax) * (la - ay) / (by - ay) + ax) inside = !inside
+                }
+                if (inside) return k
+            }
+        }
+        return near.first()
     }
 
     // ── herunterladen ──
