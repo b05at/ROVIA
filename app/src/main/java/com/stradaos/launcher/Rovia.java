@@ -9,7 +9,7 @@ import android.graphics.RadialGradient;
 import android.graphics.Shader;
 import android.view.View;
 
-/** Bausteine des ROVIA-Themes: das Auto von oben (quer, Front zur Karte) und die Lautstärke-Symbole. */
+/** Bausteine des ROVIA-Themes: das Auto von oben (quer, Front zur Karte; im Dunkeln mit etwas Licht dahinter) und die Lautstärke-Symbole. */
 final class Rovia {
     private Rovia() { }
 
@@ -19,27 +19,52 @@ final class Rovia {
     static final class Car extends View {
         private final String color;
         private final boolean light;
-        private Bitmap car;
+        private Bitmap car, photo;
+        private boolean cut;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG), sh = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         Car(Context c, String color, boolean light) {
             super(c);
             this.color = color;
             this.light = light;
+            try {   // eigenes Autofoto, falls eines gewählt ist
+                photo = CarPhoto.load(c);
+                cut = photo != null && CarPhoto.hasTransparency(photo);
+            } catch (Throwable e) { photo = null; }
         }
 
         @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
             super.onSizeChanged(w, h, ow, oh);
             car = null;
             if (w < 8 || h < 8) return;
+            if (photo != null) {
+                float pw = w * 0.98f, k = Math.min(pw / photo.getWidth(), h * 0.92f / photo.getHeight());
+                car = cut ? Bitmap.createScaledBitmap(photo, Math.max(1, Math.round(photo.getWidth() * k)), Math.max(1, Math.round(photo.getHeight() * k)), true)
+                    : CarPhoto.cardCrop(photo, (int) pw, (int) Math.min(h * 0.92f, pw * 0.62f), w * 0.045f);
+                sh.setShader(new RadialGradient(0, 0, car.getWidth() / 2f, new int[]{light ? 0x60000000 : 0x38A9B8D6, light ? 0x38000000 : 0x22A9B8D6, 0},
+                    new float[]{0, 0.7f, 1f}, Shader.TileMode.CLAMP));
+                return;
+            }
             int len = (int) Math.min(w * 0.96f, h * 0.94f / 0.52f);
             car = Carbono.carBitmap(getContext(), color, Math.round(len * 0.52f), len);
-            sh.setShader(new RadialGradient(0, 0, len / 2f, new int[]{light ? 0x55000000 : 0xAA000000, light ? 0x2E000000 : 0x66000000, 0},
+            sh.setShader(new RadialGradient(0, 0, len / 2f, new int[]{light ? 0x55000000 : 0x40A9B8D6, light ? 0x2E000000 : 0x2AA9B8D6, 0},
                 new float[]{0, 0.72f, 1f}, Shader.TileMode.CLAMP));
         }
 
         @Override protected void onDraw(Canvas c) {
             if (car == null || car.isRecycled()) return;
+            if (photo != null) {
+                float x = (getWidth() - car.getWidth()) / 2f, y = (getHeight() - car.getHeight()) / 2f;
+                if (cut) {   // Schatten bzw. Lichtschein auf dem Boden
+                    c.save();
+                    c.translate(getWidth() / 2f, y + car.getHeight() * (light ? 0.93f : 0.86f));
+                    c.scale(1.04f, light ? 0.13f : 0.3f);
+                    c.drawCircle(0, 0, car.getWidth() / 2f, sh);
+                    c.restore();
+                }
+                c.drawBitmap(car, x, y, p);
+                return;
+            }
             c.save();
             c.translate(getWidth() / 2f, getHeight() / 2f);
             c.save();

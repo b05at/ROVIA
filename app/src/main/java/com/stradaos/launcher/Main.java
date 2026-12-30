@@ -2088,6 +2088,7 @@ public class Main extends Activity {
         premium = premiumActive();
         Prem.style = premium ? prefs.getString("premium_theme", Cristal.ID) : Aurora.ID;
         if (premium && Prem.halo()) Halo.tod = hlTod();
+        LiveMapView.markCar = prefs.getBoolean("rv_car_marker", true) ? Carbono.car(prefs.getString("carb_car", "hatch_black")) : null;
         mapOnly = premium && Prem.mapOnlyOk() && prefs.getBoolean("prem_map_only", false);   // Cobalto y Faro son fijos: sin «Solo mapa»
         // Faro (2.25): qué tan visible es el mapa sobre el fondo. Auto (por defecto): suave en pantallas de alta
         // resolución y más fuerte en las pantallas sencillas de los radios (lado corto ≤ 720 px y densidad baja)
@@ -9169,10 +9170,10 @@ public class Main extends Activity {
             crTilesH = bottom - top;
             place(f, crObdTiles, left, top, cw, crTilesH);
         } else {
-            Rovia.Car car = new Rovia.Car(this, Carbono.car(prefs.getString("carb_car", "silver")), LIGHT);
+            Rovia.Car car = new Rovia.Car(this, Carbono.car(prefs.getString("carb_car", "hatch_black")), LIGHT);
             place(f, car, left, top, cw, bottom - top);
             car.setContentDescription(I18n.t("Color del carro"));
-            car.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) { chooseCarbCar(); return true; } });
+            car.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) { rvCarMenu(); return true; } });
         }
         if (mini > 0) {
             FrameLayout m = new FrameLayout(this);
@@ -12787,7 +12788,7 @@ public class Main extends Activity {
             try { cut = CarPhoto.hasTransparency(photo); } catch (Throwable ignored) { }
             if (!cut) photo = CarPhoto.cardCrop(photo, (int) (pw * s), (int) (ph * s), 14 * s);
         }
-        View car = new Arco.Car(this, photo, cut, Carbono.car(prefs.getString("carb_car", "silver")), LIGHT, RED);
+        View car = new Arco.Car(this, photo, cut, Carbono.car(prefs.getString("carb_car", "hatch_black")), LIGHT, RED);
         place(card, car, p - 4, textB, pw, ph);
         car.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { showSettings(C_VEHICLE); } });
         car.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) { photoMenu(); return true; } });
@@ -13063,7 +13064,7 @@ public class Main extends Activity {
         chipTv = null;
         oilValTv = null; oilBar = null; oilBarBg = null; oilLblTv = null; oilIc = null;
         carGauge = null; mapGauge = null; faroGauge = null;
-        String col = Carbono.car(prefs.getString("carb_car", "silver"));
+        String col = Carbono.car(prefs.getString("carb_car", "hatch_black"));
         // el carro «sale» de la tarjeta: su parte de atrás queda cortada por el borde de arriba
         final float CUT = 0.2f;
         float speedH = carSpeed ? 84 : 0, mh, mx, my, mw, sx, sy, sw, cw, chF, carCx;
@@ -13139,11 +13140,19 @@ public class Main extends Activity {
     }
 
     /** Elegir el color del carro de Carbono (presión larga sobre el carro o Ajustes → Personalización). */
+    /** Langer Druck auf das Auto: Modell und Farbe oder ein eigenes Foto. */
+    private void rvCarMenu() {
+        new TB(this, dlg()).raw().setTitle(Rovia.t("Dein Auto", "Your car"))
+            .setItems(new String[]{Rovia.t("Modell und Farbe", "Model and colour"), Rovia.t("Eigenes Foto", "Your own photo")}, new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int w) { if (w == 0) chooseCarbCar(); else photoMenu(); }
+            }).show();
+    }
+
     private void chooseCarbCar() {
         final String[] cols = Carbono.CAR_COLORS;
         String[] names = new String[cols.length];
         for (int i = 0; i < cols.length; i++) names[i] = I18n.t(Carbono.CAR_NAMES[i]);
-        int sel = Math.max(0, java.util.Arrays.asList(cols).indexOf(Carbono.car(prefs.getString("carb_car", "silver"))));
+        int sel = Math.max(0, java.util.Arrays.asList(cols).indexOf(Carbono.car(prefs.getString("carb_car", "hatch_black"))));
         new TB(this, dlg()).raw()
             .setTitle(I18n.t("Color del carro"))
             .setSingleChoiceItems(names, sel, new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int which) {
@@ -19537,8 +19546,12 @@ public class Main extends Activity {
                 prefs.getBoolean("cr_nav", true), new IntCb() { public void on(int i) {
                     prefs.edit().putBoolean("cr_nav", i == 1).apply(); rebuild(); showSettings(settingsCat);
                 }});
-            row(pn, "Color del carro", null, I18n.t(Carbono.CAR_NAMES[java.util.Arrays.asList(Carbono.CAR_COLORS).indexOf(Carbono.car(prefs.getString("carb_car", "silver")))]),
+            row(pn, "Color del carro", null, I18n.t(Carbono.CAR_NAMES[java.util.Arrays.asList(Carbono.CAR_COLORS).indexOf(Carbono.car(prefs.getString("carb_car", "hatch_black")))]),
                 new Runnable() { public void run() { chooseCarbCar(); } });
+            row(pn, Rovia.t("Eigenes Autofoto", "Your own car photo"), Rovia.t("Ersetzt die Zeichnung in der Fahransicht; am schönsten als PNG ohne Hintergrund", "Replaces the drawing in the driving view; best as a PNG without background"),
+                CarPhoto.load(this) != null ? Rovia.t("Gewählt", "Chosen") : Rovia.t("Keines", "None"), new Runnable() { public void run() { photoMenu(); } });
+            toggle(pn, Rovia.t("Auto auf der Karte", "Car on the map"), Rovia.t("Dein Auto statt des Pfeils", "Your car instead of the arrow"),
+                prefs.getBoolean("rv_car_marker", true), new IntCb() { public void on(int i) { prefs.edit().putBoolean("rv_car_marker", i == 1).apply(); rebuild(); showSettings(settingsCat); } });
             return;
         }
         if (!(Faro.ID.equals(pid) || Carbono.ID.equals(pid) || Cards.ID.equals(pid) || Cockpit.ID.equals(pid) || Arco.ID.equals(pid))) return;
@@ -19546,7 +19559,7 @@ public class Main extends Activity {
         if (Arco.ID.equals(pid)) {
             // 2.55: el carro de Carbono (acostado) se ve mientras no haya foto de Tu vehículo
             final String[] acols = Carbono.CAR_COLORS;
-            int aci = Math.max(0, java.util.Arrays.asList(acols).indexOf(Carbono.car(prefs.getString("carb_car", "silver"))));
+            int aci = Math.max(0, java.util.Arrays.asList(acols).indexOf(Carbono.car(prefs.getString("carb_car", "hatch_black"))));
             choice(pn, "Color del carro", "El carro que se ve mientras no pongas la foto de tu vehículo (botón «Tu foto» de la tarjeta).", Carbono.CAR_NAMES, aci, new IntCb() { public void on(int i) {
                 prefs.edit().putString("carb_car", acols[i]).apply(); rebuild(); showSettings(settingsCat);
             }});
@@ -19557,7 +19570,7 @@ public class Main extends Activity {
         }
         if (Carbono.ID.equals(pid)) {
             final String[] ccols = Carbono.CAR_COLORS;
-            int cci = Math.max(0, java.util.Arrays.asList(ccols).indexOf(Carbono.car(prefs.getString("carb_car", "silver"))));
+            int cci = Math.max(0, java.util.Arrays.asList(ccols).indexOf(Carbono.car(prefs.getString("carb_car", "hatch_black"))));
             choice(pn, "Color del carro", "El carro del tema Carbono, visto desde arriba. También se cambia con una presión larga sobre el carro.", Carbono.CAR_NAMES, cci, new IntCb() { public void on(int i) {
                 prefs.edit().putString("carb_car", ccols[i]).apply(); rebuild(); showSettings(settingsCat);
             }});

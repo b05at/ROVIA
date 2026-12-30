@@ -19,6 +19,8 @@ adb shell am start -n $A.PlayerActivity >/dev/null; sleep 12; shot musik-leer
 adb shell input tap 800 330; sleep 6; shot musik-spielt; adb shell dumpsys media_session | grep -A12 "ROVIA" | head -30 > $O/session.txt
 go tema:claro 7; go inicio 4; go vel:50 5; sleep 8; shot start-hell
 go tema:oscuro 7; go vel:50 5; sleep 8; shot start-dunkel
+adb push app/src/main/assets/carbono/car_hatch_black.png /data/local/tmp/f.png >/dev/null; adb shell "run-as $P sh -c 'cat > files/car_custom.png' < /data/local/tmp/f.png"
+go tema:claro 6; go vel:50 5; shot start-foto; adb shell run-as $P rm files/car_custom.png; go tema:oscuro 6
 go cristal:music 3; go vel:50 3; shot player-karte
 go cristal:car 2; go cristal:ocultar 5; go vel:50 3; shot nur-karte; go cristal:mostrar 4
 go 'nav-ir:48.2082,16.3738,Wien' 28; go vel:50 3; shot navigation; go nav-salir 4
@@ -31,6 +33,7 @@ adb shell input tap 778 44; sleep 3; shot musik-ordner; adb shell input tap 463 
 adb shell am start -n $A.MapsActivity >/dev/null; sleep 8; shot karten
 adb shell am start -n $A.RadioActivity >/dev/null; sleep 5; shot radio
 go ajustes:7 6; shot einstellungen-karte; go inicio 3
+go ajustes:0 6; shot einstellungen-0; go ajustes:4 6; shot einstellungen-4; go inicio 3
 go tema:claro 6; adb shell am start -n $A.PlayerActivity >/dev/null; sleep 4; shot musik-hell; go inicio 3
 adb shell wm size 720x1280; sleep 15; go vel:50 5; shot start-hochkant
 kill $GEO

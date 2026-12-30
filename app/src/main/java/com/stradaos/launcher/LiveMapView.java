@@ -2238,6 +2238,10 @@ public class LiveMapView extends View {
         c.restore();
     }
 
+    /** Farbe/Modell des Autos als Markierung auf der Karte; null = Pfeil. */
+    static String markCar;
+    private final Paint tile0 = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+
     private void drawMarker(Canvas c, float x, float y, boolean rotated) {
         halo.setColor((Main.RED & 0x00FFFFFF) | 0x40000000);
         c.save();
@@ -2245,8 +2249,17 @@ public class LiveMapView extends View {
         // inclinación del mapa) en vez de verse flotando; en 2D, todo igual que siempre
         float k = viewTilt && !markerInMap ? (float) Math.cos(Math.toRadians(tiltV)) : 1f;
         if (k < 0.999f) c.scale(1f, Math.max(0.5f, k), x, y);
-        c.drawCircle(x, y, 22 * s, halo);
+        c.drawCircle(x, y, (markCar != null ? 30 : 22) * s, halo);
         c.rotate(rotated || Float.isNaN(dBr) ? 0 : dBr, x, y);
+        if (markCar != null) {   // das eigene Auto statt des Pfeils (im Bild zeigt die Front nach unten)
+            Bitmap car = Carbono.carBitmap(getContext(), markCar, Math.round(27 * s), Math.round(52 * s));
+            if (car != null) {
+                c.rotate(180, x, y);
+                c.drawBitmap(car, x - car.getWidth() / 2f, y - car.getHeight() / 2f, tile0);
+                c.restore();
+                return;
+            }
+        }
         tri.reset();
         tri.moveTo(x, y - 14 * s);
         tri.lineTo(x + 10 * s, y + 11 * s);

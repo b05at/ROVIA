@@ -2697,3 +2697,4 @@ El proyecto original:	Das Originalprojekt:
 Apoya al autor del proyecto original, Strada​OS	Unterstütze den Autor des Originals, Strada​OS
 La donación es para el autor de Strada​OS.	Die Spende geht an den Autor von Strada​OS.
 El mapa a pantalla completa, a la izquierda la velocidad, tu carro y la música, y abajo una barra plana con tus apps. Sin transparencias: rápido también en pantallas sencillas.	Die Karte über den ganzen Bildschirm, links Tempo, Auto und Musik, unten eine flache Leiste mit deinen Apps. Ohne Transparenz, also auch auf einfachen Geräten flott.
+Compacto negro, tipo Peugeot 308 (2007)	Schwarzes Schrägheck (wie Peugeot 308, 2007)

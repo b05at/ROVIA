@@ -51,12 +51,12 @@ final class Carbono {
     /** Avance del velocímetro en oscuro: plata (del gris al blanco). */
     static final int SILVER_DEEP = 0xFF6E747C, SILVER = 0xFFB9BEC6, SILVER_LIGHT = 0xFFF2F3F5;
 
-    static final String[] CAR_COLORS = {"silver", "white", "black", "platinum", "graphite", "red", "blue", "beige"};
-    static final String[] CAR_NAMES = {"Gris magnético", "Blanco perla", "Negro profundo", "Gris platino", "Grafito",
+    static final String[] CAR_COLORS = {"hatch_black", "silver", "white", "black", "platinum", "graphite", "red", "blue", "beige"};
+    static final String[] CAR_NAMES = {"Compacto negro, tipo Peugeot 308 (2007)", "Gris magnético", "Blanco perla", "Negro profundo", "Gris platino", "Grafito",
         "Rojo carrera", "Azul ártico", "Beige moderno"};
     static String car(String pref) {
         for (String c : CAR_COLORS) if (c.equals(pref)) return c;
-        return "silver";
+        return "hatch_black";
     }
 
     // ── fondo ──
@@ -225,6 +225,15 @@ final class Carbono {
         String key = color + ":" + w + "x" + h;
         Bitmap b = carCache.get(key);
         if (b != null && !b.isRecycled()) return b;
+        if (color.startsWith("hatch")) {   // eigene Zeichnung mit eigenem Umriss
+            Bitmap png = asset(ctx, "carbono/car_" + color + ".png");
+            if (png == null || w <= 0 || h <= 0) return null;
+            b = scaled(png, w, h);
+            if (b != png) png.recycle();
+            if (carCache.size() > 6) carCache.clear();
+            carCache.put(key, b);
+            return b;
+        }
         Bitmap jpg = asset(ctx, "carbono/car_" + color + ".jpg"), mask = asset(ctx, "carbono/car_a.png");
         if (jpg == null || mask == null || w <= 0 || h <= 0) return null;
         try {

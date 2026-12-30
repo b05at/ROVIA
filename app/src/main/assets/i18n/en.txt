@@ -2701,3 +2701,4 @@ El proyecto original:	The original project:
 Apoya al autor del proyecto original, Strada​OS	Support the author of the original, Strada​OS
 La donación es para el autor de Strada​OS.	The donation goes to the author of Strada​OS.
 El mapa a pantalla completa, a la izquierda la velocidad, tu carro y la música, y abajo una barra plana con tus apps. Sin transparencias: rápido también en pantallas sencillas.	Full-screen map, speed, car and music on the left, and a flat app bar at the bottom. No transparency, so it stays quick on simple units.
+Compacto negro, tipo Peugeot 308 (2007)	Black hatchback (like Peugeot 308, 2007)
