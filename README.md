@@ -20,12 +20,29 @@ Hochkant geht auch: [Bild](docs/hochkant.png). Alle Bilder stammen aus dem Andro
 ## Was drin ist
 
 - **Theme ROVIA**, hell und dunkel, ohne Rot. Dazu Arco, Aurora und Cobalto.
+- **3D-Navigation** als Vollbild: Fahransicht nach Art der Fahrassistenz-Anzeigen in Sonnenuntergangs- und Neonfarben, dazu eine höhere Ansicht und eine von oben. Läuft offline mit den geladenen Karten.
 - **Dein Auto**: schwarzes Schrägheck nach Art des Peugeot 308 (2007) oder andere Farben, auch als Symbol auf der Karte. Oder ein eigenes Foto.
 - **Offene Türen** am Auto, wenn das Radio sie über seine CAN-Box meldet.
 - **MP3-Player** für den USB-Stick: Titel, Alben, Interpreten, Ordner, Suche und Cover.
 - **UKW-Radio** über den eingebauten Tuner und die angeschlossene Antenne, ohne Internet.
 - **Offline-Karten** je Bundesland mit Suche und Navigation.
 - Außerdem aus StradaOS: OBD, Wartung, Wetter, Bluetooth und App-Leiste.
+
+## 3D-Navigation
+
+![3D-Navigation am Abend](docs/navi-abend.png)
+
+| | |
+|---|---|
+| ![Nacht](docs/navi-nacht.png) | ![Von oben](docs/navi-oben.png) |
+
+Straßen, Wasser, Wald und Route kommen aus den Offline-Karten. Häuser und Palmen sind erfundene Kulisse, denn die Karten enthalten keine Gebäude. Andere Autos, Ampeln oder Hindernisse erkennt ROVIA nicht: Es ist eine Navigation, kein Assistenzsystem.
+
+Auf schwachen Radios wird das Bild von selbst gröber; einstellbar unter *Einstellungen → Karte und Wetter → 3D-Navigation*.
+
+## Auto-Display einstellen
+
+*Einstellungen → Fahrzeug → Auto-Display* führt zu Uhrzeit, Datum und den Tasten des originalen Displays. Die Tasten selbst liefert eine App des Radios (oft „Car Info“); ROVIA sucht und öffnet sie, sendet aber selbst nichts ans Auto.
 
 ## Was vom Radio abhängt
 

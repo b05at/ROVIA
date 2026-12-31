@@ -37,7 +37,8 @@ final class Doors {
 
     static String box() {
         if (canId >= 0) return "FYT · " + canId + (canId == 339 ? " (PSA Raise)" : "");
-        return state.length() > 0 ? state : Rovia.t("Keine Angabe", "No information");
+        Doors d = me;
+        return d != null && (d.can != null || d.poll != null) ? state : Rovia.t("Keine Daten", "No data");
     }
 
     private static Doors me;

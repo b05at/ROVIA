@@ -110,8 +110,10 @@ internal class DriveMotion {
         } else {
             val m = DriveScene.metres(fy)
             if (!fh.isNaN()) turn(fh, 1 - exp(-dt * 2.6f))
-            val gx = fx + (if (fh.isNaN()) 0.0 else sin(fh) * v * ahead / m); val gy = fy - (if (fh.isNaN()) 0.0 else cos(fh) * v * ahead / m)
-            if (!fh.isNaN() && ahead < 2.2f) { x += sin(fh) * v * dt / m; y -= cos(fh) * v * dt / m }
+            // ohne Route höchstens gut eine Sekunde geradeaus weiter: danach käme das Auto von der Straße ab
+            val e = if (ahead < 1.6f) ahead else 0f
+            val gx = fx + (if (fh.isNaN()) 0.0 else sin(fh) * v * e / m); val gy = fy - (if (fh.isNaN()) 0.0 else cos(fh) * v * e / m)
+            if (!fh.isNaN() && ahead < 1.6f) { x += sin(fh) * v * dt / m; y -= cos(fh) * v * dt / m }
             val k = 1 - exp(-dt * 1.6f)
             x += (gx - x) * k; y += (gy - y) * k
         }
@@ -210,10 +212,10 @@ internal class DriveView(c: Context, private val prefs: SharedPreferences, priva
         stop.setOnClickListener { host.stopNav(); nav() }
         bar.addView(stop, LinearLayout.LayoutParams(d(40), d(40)))
         bar.setOnClickListener { if (Nav.active != null) host.menu() else host.search() }
-        addView(bar, LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = d(18) })
+        addView(bar, LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.RIGHT).apply { rightMargin = d(16); bottomMargin = d(26) })
 
         street.background = round(glass, 14f, 0); street.setPadding(d(14), d(5), d(14), d(6)); street.visibility = GONE
-        addView(street, LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = d(84) })
+        addView(street, LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = d(10) })
 
         val side = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
         fun btn(icon: String, what: String, on: () -> Unit): ImageView = ic(icon, ink).also { b ->
@@ -289,9 +291,10 @@ internal class DriveView(c: Context, private val prefs: SharedPreferences, priva
 
     fun fix(l: Location) {
         val kmh = if (l.hasSpeed()) l.speed * 3.6f else 0f
+        lastLoc = l
         val la = l.latitude; val lo = l.longitude
         val br = if (l.hasBearing() && kmh > 4) l.bearing else Float.NaN
-        val v = if (l.hasSpeed()) l.speed else 0f
+        val v = if (l.hasSpeed() && !br.isNaN()) l.speed else 0f
         val at = SystemClock.elapsedRealtime()
         val h = if (br.isNaN()) Float.NaN else Math.toRadians(br.toDouble()).toFloat()
         try {
@@ -315,6 +318,7 @@ internal class DriveView(c: Context, private val prefs: SharedPreferences, priva
 
     /** Mit Route: erst nachdem [Nav] den Ort auf der Strecke bestimmt hat. */
     fun navFix(l: Location) {
+        lastLoc = l; seen = Nav.active
         val h = if (l.hasBearing() && l.hasSpeed() && l.speed > 1.1f) Math.toRadians(l.bearing.toDouble()).toFloat() else Float.NaN
         motion.fix(LiveMapView.wx(l.longitude), LiveMapView.wy(l.latitude), h, if (l.hasSpeed()) l.speed else 0f, SystemClock.elapsedRealtime())
     }
@@ -324,8 +328,13 @@ internal class DriveView(c: Context, private val prefs: SharedPreferences, priva
         if (t != speed.text || u != speed.unit || limit != speed.limit || over != speed.over) { speed.text = t; speed.unit = u; speed.limit = limit; speed.over = over; speed.invalidate() }
     }
 
+    private var lastLoc: Location? = null
+    private var seen: Nav.Route? = null
+
     fun nav() {
         val r = Nav.active; val mph = host.mph()
+        // neue oder beendete Route: sofort zeigen, nicht erst mit dem nächsten GPS-Wert
+        if (r !== seen) { seen = r; lastLoc?.let { if (r != null) navFix(it) else fix(it) } }
         turnBox.visibility = if (r != null) VISIBLE else GONE
         stop.visibility = if (r != null) VISIBLE else GONE
         if (r == null) {
@@ -373,8 +382,12 @@ internal class DriveView(c: Context, private val prefs: SharedPreferences, priva
         super.onSizeChanged(w, h, ow, oh)
         if (level > 0 && w > 0) { val k = if (level == 1) .72f else .58f; post { gl.holder.setFixedSize((w * k).toInt(), (h * k).toInt()) } }
         val tall = h > w
-        (speed.layoutParams as LayoutParams).bottomMargin = if (tall) d(96) else d(14)
+        (speed.layoutParams as LayoutParams).bottomMargin = if (tall) d(120) else d(14)
         speed.requestLayout()
+        // hochkant: Zielleiste mittig unten, darüber der Straßenname
+        (bar.layoutParams as LayoutParams).apply { gravity = Gravity.BOTTOM or if (tall) Gravity.CENTER_HORIZONTAL else Gravity.RIGHT; rightMargin = if (tall) 0 else d(16) }
+        (street.layoutParams as LayoutParams).bottomMargin = if (tall) d(96) else d(10)
+        bar.requestLayout(); street.requestLayout()
     }
 
     /** Von oben: ziehen verschiebt, zwei Finger ändern die Höhe. Tippen in der Fahransicht wechselt nichts. */
@@ -559,12 +572,15 @@ internal class DriveView(c: Context, private val prefs: SharedPreferences, priva
             far = mix(720f, 2600f, b)
             val asp = w.toFloat() / h
             DriveScene.camera(mvp, asp, fov, eye, at, mix(1f, 20f, b), 2400f)
+            // Bild etwas nach oben schieben: Platz für Straßenname und Leiste unter dem Auto
+            val lift = if (tall) .22f else mix(.11f, .16f, a) * (1 - b * .6f)
+            for (i in 0..3) mvp[i * 4 + 1] += lift * mvp[i * 4 + 3]
 
             // Himmel
             GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glDisable(GLES20.GL_BLEND); GLES20.glDepthMask(false)
             val pitch = atan2(eye[1] - at[1], hypot(at[0] - eye[0], at[2] - eye[2]))
             use(sky)
-            GLES20.glUniform2f(sky.u("uAsp"), asp, 1f); GLES20.glUniform1f(sky.u("uHor"), (tan(pitch.toDouble()) / tan(Math.toRadians(fov / 2.0))).toFloat())
+            GLES20.glUniform2f(sky.u("uAsp"), asp, 1f); GLES20.glUniform1f(sky.u("uHor"), (tan(pitch.toDouble()) / tan(Math.toRadians(fov / 2.0))).toFloat() + lift)
             GLES20.glUniform1f(sky.u("uYaw"), min(.25f, asp * .3f) * sin(hd)); GLES20.glUniform1f(sky.u("uNight"), if (dark) 1f else 0f)
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, quad); GLES20.glVertexAttribPointer(0, 3, GLES20.GL_FLOAT, false, 24, 0); GLES20.glVertexAttribPointer(1, 3, GLES20.GL_FLOAT, false, 24, 12)
             GLES20.glEnableVertexAttribArray(0); GLES20.glEnableVertexAttribArray(1); GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 6, 6)
