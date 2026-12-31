@@ -523,6 +523,7 @@ public class Main extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (drive != null) { drive.destroy(); drive = null; }
         PlayerService.unwatch(rvPlayer);
         RadioLink.stop(rvRadio);
         try { unregisterReceiver(rvStick); } catch (Throwable ignored) { }
@@ -568,6 +569,7 @@ public class Main extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (drive != null) drive.resume();
         if (Trial.theme(this) != null) { h.removeCallbacks(trialTick); h.post(trialTick); }   // 2.51
         if (pinAsk != null) h.post(new Runnable() { public void run() { askPin(); } });   // 2.56
         trialPollNow();   // 2.51: volvió del navegador o del celular con la prueba pedida
@@ -785,6 +787,7 @@ public class Main extends Activity {
 
     private void pauseAll() {
         resumed = false;
+        if (drive != null) drive.pause();
         front = false;
         if (videoCard != null) videoCard.onPause();
         Obd.removeListener(obdWatch);
@@ -839,7 +842,7 @@ public class Main extends Activity {
         // 2.51: «Volver a StradaOS» de la página de la prueba (stradaos://probar): no cierra nada, solo pregunta el código
         if (i != null && Intent.ACTION_VIEW.equals(i.getAction()) && i.getData() != null && "stradaos".equals(i.getData().getScheme())) { trialPollNow(); return; }
         if (i != null && Intent.ACTION_MAIN.equals(i.getAction()) && i.hasCategory(Intent.CATEGORY_HOME)
-                && !i.getBooleanExtra("vehiculo", false) && !i.getBooleanExtra("celular", false) && i.getStringExtra("prueba") == null) goDashboard();
+                && !i.getBooleanExtra("vehiculo", false) && !i.getBooleanExtra("celular", false) && i.getStringExtra("prueba") == null) { closeDrive(); goDashboard(); }
         if (i != null && i.getBooleanExtra("vehiculo", false)) h.post(new Runnable() { public void run() { openVehiclePanel(); } });
         if (i != null && i.getBooleanExtra("celular", false)) h.post(new Runnable() { public void run() { openPhonePanel(); } });
         if (pinAsk != null) h.post(new Runnable() { public void run() { askPin(); } });   // 2.56
@@ -1240,6 +1243,9 @@ public class Main extends Activity {
                 else if ("nav-buscar".equals(v)) openNavSearch();
                 else if ("nav-salir".equals(v)) stopInternalNav();
                 else if (v.startsWith("tueren:")) { Doors.open = Integer.parseInt(v.substring(7)); rvDoors(Doors.open); }
+                else if (v.startsWith("pref-s:")) { int e = v.indexOf('='); prefs.edit().putString(v.substring(7, e), v.substring(e + 1)).apply(); }
+                else if ("navi".equals(v)) openDrive();
+                else if ("navi-zu".equals(v)) closeDrive();
                 else if ("karten-seite".equals(v)) startActivity(new Intent(Main.this, MapsActivity.class));
                 else if (v.startsWith("nav-ir:")) {
                     // nav-ir:lat,lon,nombre — solo para capturas de la revisión
@@ -1869,6 +1875,7 @@ public class Main extends Activity {
         if (hlTray != null) { hlUnpick(); return; }
         if (mirageWallOpen()) { closeMirageWall(); return; }   // 2.46: la ventana del fondo de Mirage Glass
         if (videoBig != null && videoCard != null) { videoMode(videoCard, 0); return; }
+        if (drive != null && settingsView == null) { closeDrive(); return; }
         if (liveMap != null && liveMap.isExploring()) { liveMap.follow(); return; }
         if (vpanel != null && vpanel.isOpen()) { vpanel.close(); return; }
         if (ppanel != null && ppanel.isOpen()) { if (ppanel.isExpanded()) ppanel.setExpanded(false); else ppanel.close(); return; }
@@ -2039,10 +2046,48 @@ public class Main extends Activity {
 
     private void build(int W, int H) {
         winBtn = null;
+        final boolean nav3 = drive != null;
+        if (nav3) { drive.destroy(); drive = null; }
         build0(W, H);
         attachVehicle();
         attachPhone();
+        if (nav3) openDrive();
         winSoon(160);
+    }
+
+    // ── Navigation in 3D (Vollbild über dem Startbildschirm) ──
+    private DriveView drive;
+
+    private void openDrive() {
+        if (drive != null || root.getWidth() <= 0) return;
+        if (winShown) winHide(0);
+        try { Packs.init(this); } catch (Throwable ignored) { }
+        drive = new DriveView(this, prefs, s, !LIGHT, new DriveView.Host() {
+            public void search() { openNavSearch(); }
+            public void menu() { openNavMenu(); }
+            public void stopNav() { stopInternalNav(); }
+            public void close() { closeDrive(); }
+            public void maps() { startActivity(new Intent(Main.this, MapsActivity.class)); }
+            public boolean mph() { return useMph(); }
+        });
+        root.addView(drive, new FrameLayout.LayoutParams(-1, -1));
+        if (resumed) drive.resume();
+        if (Double.isNaN(wLat) || Double.isNaN(wLon)) seedLastLocation();
+        if (!Double.isNaN(wLat) && !Double.isNaN(wLon)) {
+            Location l = new Location(LocationManager.GPS_PROVIDER);   // bis zum nächsten GPS-Wert: der letzte Ort
+            l.setLatitude(wLat); l.setLongitude(wLon);
+            if (Nav.active != null) drive.navFix(l);
+            drive.fix(l);
+        }
+        showSpeed();
+    }
+
+    private void closeDrive() {
+        if (drive == null) return;
+        DriveView d = drive;
+        drive = null;
+        d.destroy();
+        root.removeView(d);
     }
 
     private void build0(int W, int H) {
@@ -4514,7 +4559,7 @@ public class Main extends Activity {
 
     private float stableBr = Float.NaN;
 
-    private void feedMap(Location l) {
+    private void feedMap(final Location l) {
         if (l != null && !validLoc(l)) return;
         if (l != null) {
             wLat = l.getLatitude(); wLon = l.getLongitude();
@@ -4526,6 +4571,7 @@ public class Main extends Activity {
                             LiveMapView.headingUp = prefs.getBoolean("map_heading", false);
                             toast("Llegaste a tu destino");
                         }
+                        if (drive != null) drive.navFix(l);
                         updateNavHud();
                         if (liveMap != null) liveMap.invalidate();
                     }
@@ -4535,6 +4581,7 @@ public class Main extends Activity {
             // 2.48 (#93, #96, #101): límite de la vía y alertas de vía, con o sin ruta
             try { if (RoadInfo.update(this, l)) { paintLimitSign(); paintRoadAlert(); } } catch (Throwable ignored) { }
         }
+        if (drive != null && l != null) drive.fix(l);
         if (liveMap == null || l == null) return;
         float kmh = l.hasSpeed() ? l.getSpeed() * 3.6f : 0;
         float br = stableBr = smoothBearing(stableBr, l.hasBearing() ? l.getBearing() : Float.NaN, kmh);
@@ -4692,6 +4739,7 @@ public class Main extends Activity {
     }
 
     private void updateNavHud() {
+        if (drive != null) drive.nav();
         Nav.Route r = Nav.active;
         boolean mph = useMph();
         Nav.Step st = Nav.currentStep();
@@ -11988,7 +12036,7 @@ public class Main extends Activity {
         carTv = tv(prefs.getString("car_name", "Mi vehículo"), 19, TEXT, true);
         chipTv = null;
         oilValTv = null; oilBar = null; oilBarBg = null; oilLblTv = null; oilIc = null;
-        arWide = prefs.getBoolean("ar_wide", false);
+        arWide = false;
         arMs = Math.max(0.30f, Math.min(0.56f, prefs.getFloat("ar_ms", 0.40f)));
         arMfx = Math.max(0f, Math.min(1f, prefs.getFloat("ar_mx", 0f)));
         arMfy = Math.max(0f, Math.min(1f, prefs.getFloat("ar_my", 1f)));
@@ -12123,8 +12171,33 @@ public class Main extends Activity {
     }
 
     /** La barra de apps a un costado: una píldora alta con los botones de arriba abajo (si no caben, se desliza). */
+    /** Fester Eintrag «Navigation», damit die Karte immer erreichbar ist (außer sie liegt schon in der Leiste). */
+    private int arNavExtra() {
+        for (int i = 0; i < dockCount; i++) if ("fn:nav".equals(dockTarget(i))) return 0;
+        return 1;
+    }
+
+    private View arNavItem(float isz, boolean label) {
+        LinearLayout b = new LinearLayout(this);
+        b.setOrientation(LinearLayout.VERTICAL);
+        b.setGravity(Gravity.CENTER);
+        ImageView iv = icon("map", isz);
+        iv.setColorFilter(Faro.pillIcon(LIGHT));
+        b.addView(iv, new LinearLayout.LayoutParams((int) (isz * s), (int) (isz * s)));
+        b.setContentDescription("Navigation");
+        if (label) {
+            TextView tl = tv("Navigation", 10.5f, MUTED, false);
+            tl.setGravity(Gravity.CENTER);
+            tl.setPadding((int) (2 * s), (int) (5 * s), (int) (2 * s), 0);
+            b.addView(tl, new LinearLayout.LayoutParams(-1, -2));
+        }
+        b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { openDrive(); } });
+        b.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) { openNavSearch(); return true; } });
+        return b;
+    }
+
     private void buildArcoRail() {
-        final int n = dockCount;
+        final int nv = arNavExtra(), n = dockCount + nv;
         FrameLayout card = new FrameLayout(this);
         GradientDrawable bg = round(Arco.glass(LIGHT), arRailW / 2);
         bg.setStroke(Math.max(1, (int) s), Arco.glassEdge(LIGHT));
@@ -12136,7 +12209,8 @@ public class Main extends Activity {
         LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         list.setGravity(Gravity.CENTER);
-        for (int i = 0; i < n; i++) list.addView(cardsDockItem(i, isz, label), new LinearLayout.LayoutParams(-1, (int) (item * s)));
+        if (nv > 0) list.addView(arNavItem(isz, label), new LinearLayout.LayoutParams(-1, (int) (item * s)));
+        for (int i = 0; i < n - nv; i++) list.addView(cardsDockItem(i, isz, label), new LinearLayout.LayoutParams(-1, (int) (item * s)));
         android.widget.ScrollView sv = new android.widget.ScrollView(this);
         sv.setVerticalScrollBarEnabled(false);
         sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -12158,6 +12232,7 @@ public class Main extends Activity {
         float isz = Math.min((label ? 28 : 34) * cardsIconK(), arDockH - (label ? 28 : 16));
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
+        if (arNavExtra() > 0) row.addView(arNavItem(isz, label), new LinearLayout.LayoutParams(0, -1, 1f));
         for (int i = 0; i < n; i++) row.addView(cardsDockItem(i, isz, label), new LinearLayout.LayoutParams(0, -1, 1f));
         place(card, row, 8, 0, arDockW - 16, arDockH);
     }
@@ -12180,121 +12255,20 @@ public class Main extends Activity {
      * mapa (buscador, botones, guía, el fondo del chico) pasa a una capa que solo se ve con el mapa abierto.
      */
     private void buildArcoStage(FrameLayout stage) {
-        arMapUi = new FrameLayout(this);
-        List<View> kids = new ArrayList<View>();
-        for (int i = 0; i < stage.getChildCount(); i++) { View v = stage.getChildAt(i); if (v != liveMap) kids.add(v); }
-        for (View v : kids) {
-            ViewGroup.LayoutParams lp = v.getLayoutParams();
-            stage.removeView(v);
-            arMapUi.addView(v, lp);
-        }
-        stage.addView(arMapUi, new FrameLayout.LayoutParams(-1, -1));
-        // el fondo del chico va en la capa de los botones del mapa: los globitos de las calles no se le ponen encima
-        arMini = new Arco.Mini(this, s, LIGHT, RED, MUTED);
-        ViewGroup miniHost = mapTagBox instanceof ViewGroup ? (ViewGroup) mapTagBox : arMapUi;
-        place(miniHost, arMini, 0, 0, 100, 80);
-        arReveal = new Cockpit.Mask(this, null, null, premBg, premBgHolder);
-        place(stage, arReveal, 0, 0, mapW, mapH);
-        arRing = new Arco.Ring(this, s, RED);
-        place(stage, arRing, 0, 0, mapW, mapH);
-        arEdge = new Cockpit.Mask(this, null, null, premBg, premBgHolder);
-        place(stage, arEdge, 0, 0, mapW, mapH);
-        arEdge.setHole(0, 0, mapW * s, mapH * s, 18 * s);
-        // pistas: flechitas tenues a los lados (también se tocan)
-        arHints = new View[2];
-        for (int k = 0; k < 2; k++) {
-            FrameLayout b = new FrameLayout(this);
-            ImageView ic = icon("chevron_right", 24);
-            ic.setColorFilter(MUTED);
-            if (k == 0) ic.setRotation(180);
-            FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams((int) (24 * s), (int) (24 * s));
-            ilp.gravity = Gravity.CENTER;
-            b.addView(ic, ilp);
-            place(stage, b, k == 0 ? 0 : mapW - 44, mapH / 2 - 30, 44, 60);
-            final int dir = k == 0 ? 1 : -1;
-            b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { arSwipe = dir; arSetWide(true, true); } });
-            arHints[k] = b;
-        }
+        // ROVIA: hinter dem Tacho liegt keine Karte mehr; sie öffnet sich nur über die Navigation
+        stage.removeAllViews();
+        liveMap = null; navHud = null; mapTagBox = null; navLaneBox = null; camBadgeTv = null;
+        arWide = false;
         arGauge = new Arco.Gauge(this);
         arGauge.setTheme(LIGHT, RED, TEXT, MUTED, Arco.track(LIGHT));
         arGauge.setUnit(useMph());
         place(stage, arGauge, 0, 0, mapW, mapH);
         if (!carSpeed) arGauge.setAlpha(0.35f);
-        arGauge.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { if (!arWide && arMorph < 0.01f) arSetWide(true, true); } });
         arGauge.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) { showSettings(C_VEHICLE); return true; } });
-        // el chico se agarra aquí: moverlo, cambiarle el tamaño o tocarlo para volver al grande
-        arHandle = new View(this);
-        place(stage, arHandle, 0, 0, 100, 80);
-        arHandle.setOnTouchListener(new View.OnTouchListener() {
-            float rx, ry, bx0, by0, ms0;
-            boolean grip, moved;
-            public boolean onTouch(View v, MotionEvent e) {
-                switch (e.getActionMasked()) {
-                    case MotionEvent.ACTION_DOWN:
-                        if (v.getParent() != null) v.getParent().requestDisallowInterceptTouchEvent(true);
-                        rx = e.getRawX(); ry = e.getRawY();
-                        grip = arMini != null && arMini.onGrip(e.getX(), e.getY());
-                        float[] b = arMiniBox(arMs, arMfx, arMfy);
-                        bx0 = b[0]; by0 = b[1]; ms0 = arMs;
-                        moved = false;
-                        return true;
-                    case MotionEvent.ACTION_MOVE: {
-                        float dx = (e.getRawX() - rx) / s, dy = (e.getRawY() - ry) / s;
-                        if (!moved && Math.abs(dx) < 8 && Math.abs(dy) < 8) return true;
-                        moved = true;
-                        float k = arK();
-                        if (grip) arMs = Math.max(0.30f, Math.min(0.56f, ms0 + (dx + dy) / 2f / (Arco.BOX_W * k)));
-                        float[] fr = arMiniFrac(arMs, grip ? bx0 : bx0 + dx, grip ? by0 : by0 + dy);
-                        arMfx = fr[0]; arMfy = fr[1];
-                        arApply(1f);
-                        return true;
-                    }
-                    case MotionEvent.ACTION_UP:
-                        if (!moved) arSetWide(false, true);
-                        else prefs.edit().putFloat("ar_ms", arMs).putFloat("ar_mx", arMfx).putFloat("ar_my", arMfy).apply();
-                        return true;
-                    case MotionEvent.ACTION_CANCEL:
-                        return true;
-                    default:
-                        return true;
-                }
-            }
-        });
-        arApply(arWide ? 1f : 0f);
-        arFinish();
-        if (centerPager != null) {
-            centerPager.setGate(new CenterPager.Drag() {
-                public boolean handles(int dir) {
-                    if (centerPager == null || centerPager.getChildCount() < 2) return true;
-                    if (dir > 0) return !arWide;        // velocímetro → mapa
-                    if (arWide) return true;             // mapa → velocímetro
-                    arSetWide(true, false);              // velocímetro → (hacia atrás) video: entra con el mapa detrás
-                    return false;
-                }
-                public void go(int dir) {
-                    if (centerPager == null || centerPager.getChildCount() < 2) arSetWide(!arWide, true);
-                    else arSetWide(dir > 0, true);
-                }
-                public void drag(int dir, float dxPx) {
-                    if (arAnim != null) { arAnim.cancel(); arAnim = null; }
-                    arSwipe = dxPx < 0 ? -1 : 1;
-                    float q = Math.min(1f, Math.abs(dxPx) / Math.max(1f, mapW * s * 0.6f));
-                    arApply(arWide ? 1 - q : q);
-                }
-                public void release(int dir, float dxPx, float vx, boolean cancel) {
-                    float q = Math.min(1f, Math.abs(dxPx) / Math.max(1f, mapW * s * 0.6f));
-                    boolean flip = !cancel && (q > 0.3f || (Math.abs(vx) > 900 * s && Math.signum(vx) == Math.signum(dxPx)));
-                    boolean want = flip != arWide;
-                    if (centerPager != null && centerPager.getChildCount() >= 2) want = flip ? dir > 0 : arWide;
-                    arSetWide(want, true);
-                }
-            });
-            centerPager.setVirtualDots(arDots(), arDotIndex());
-        }
     }
 
-    private int arDots() { return centerPager != null && centerPager.getChildCount() > 1 ? 3 : 2; }
-    private int arDotIndex() { return centerPager != null && centerPager.page() == 1 ? 2 : arWide ? 1 : 0; }
+    private int arDots() { return 0; }   // 0: so viele Punkte wie Seiten
+    private int arDotIndex() { return 0; }
 
     /** Unidades del lienzo por unidad del dibujo del velocímetro (el dibujo es de 572 × 250 y se centra en la tarjeta). */
     private float arK() { return Math.min(mapW / Arco.GW, mapH / Arco.GH); }
@@ -12402,6 +12376,7 @@ public class Main extends Activity {
     }
 
     private void arSetWide(boolean wide, boolean animate) {
+        wide = false;   // ROVIA: der Tacho bleibt groß, die Karte liegt in der Navigation
         if (arGauge == null) return;
         boolean changed = wide != arWide;
         arWide = wide;
@@ -12442,9 +12417,7 @@ public class Main extends Activity {
 
     /** Navegación con guía: la tarjeta pasa sola al mapa (también desde el video). */
     private void arcoShowMap() {
-        if (arReveal == null) return;
-        if (centerPager != null && centerPager.page() != 0) centerPager.setPage(0);
-        if (!arWide) arSetWide(true, true);
+        if (premium && Prem.arco()) openDrive();   // Arco hat keine Karte im Startbildschirm
     }
 
     /** Sobre el mapa: «Ir a…» (con la ciudad) arriba a la izquierda; centrar y el zoom a la derecha. */
@@ -15078,11 +15051,7 @@ public class Main extends Activity {
     /** App de navegación elegida; si se elige integrada en el mapa, abre búsqueda/menú interno. */
     private void openNavApp() {
         String navPref = prefs.getString("nav_app", null);
-        if (prefs.getBoolean("map_live", true) && "internal".equals(navPref)) {
-            if (Nav.active != null) openNavMenu();
-            else openNavSearch();
-            return;
-        }
+        if (navPref == null || "internal".equals(navPref)) { openDrive(); return; }   // ohne eigene Wahl: die 3D-Navigation von ROVIA
         openExternalNavApp();
     }
 
@@ -16252,6 +16221,7 @@ public class Main extends Activity {
         if (ppanel != null) ppanel.setSpeed(kmh < 2 ? 0 : conv, ok);
         try { speedWarn(ok && kmh >= 2 ? conv : 0); } catch (Throwable ignored) { }
         try { limitCheck(ok && kmh >= 2 ? conv : 0); } catch (Throwable ignored) { }
+        if (drive != null) drive.speed(kmh < 2 ? 0 : conv, ok, useMph(), limitShown(), limitOver);
         if (speedTv == null) return;
         float v = conv;
         speedTv.setText(ok ? String.valueOf(Math.round(kmh < 2 ? 0 : v)) : "--");
@@ -19118,7 +19088,92 @@ public class Main extends Activity {
 
     // ── categorías ──
 
+    /** 3D-Navigation: Aussehen, Kulisse und Aufwand. */
+    private void rvDriveRows(LinearLayout body) {
+        LinearLayout c = section(body, Rovia.t("3D-Navigation", "3D navigation"));
+        row(c, Rovia.t("Öffnen", "Open"), Rovia.t("Straßen aus den Offline-Karten; Häuser und Palmen sind Kulisse, andere Autos zeigt sie nicht", "Roads from the offline maps; houses and palms are scenery, other cars are not shown"), null,
+            new Runnable() { public void run() { closeSettings(); openDrive(); } });
+        String lk = prefs.getString("drive_look", "auto"), q = prefs.getString("drive_quality", "auto");
+        segmented(c, Rovia.t("Stimmung", "Mood"), Rovia.t("Automatisch: helles Design = Abend, dunkles = Nacht", "Automatic: light design = sunset, dark = night"),
+            new String[]{"Auto", Rovia.t("Abend", "Sunset"), Rovia.t("Nacht", "Night")}, "dusk".equals(lk) ? 1 : "night".equals(lk) ? 2 : 0,
+            new IntCb() { public void on(int i) { prefs.edit().putString("drive_look", i == 1 ? "dusk" : i == 2 ? "night" : "auto").apply(); showSettings(settingsCat); } });
+        segmented(c, Rovia.t("Qualität", "Quality"), Rovia.t("Automatisch: wird gröber, wenn das Radio nicht mitkommt", "Automatic: gets coarser if the head unit cannot keep up"),
+            new String[]{"Auto", Rovia.t("Hoch", "High"), Rovia.t("Sparsam", "Low")}, "high".equals(q) ? 1 : "low".equals(q) ? 2 : 0,
+            new IntCb() { public void on(int i) { prefs.edit().putString("drive_quality", i == 1 ? "high" : i == 2 ? "low" : "auto").apply(); showSettings(settingsCat); } });
+        toggle(c, Rovia.t("Häuser, Palmen und Bäume", "Houses, palms and trees"), null, prefs.getBoolean("drive_deco", true),
+            new IntCb() { public void on(int i) { prefs.edit().putBoolean("drive_deco", i == 1).apply(); showSettings(settingsCat); } });
+    }
+
+    // ── Auto-Display (das originale Display des Autos) ──
+
+    private static final java.util.regex.Pattern RV_CARINFO = java.util.regex.Pattern.compile(
+        "car ?-?(info|set|display)|vehicle ?(info|set)|fahrzeug ?-?(info|einst)|auto ?-?(info|einst)|key ?set|original ?car|can ?-?bus|canbox", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    /** Apps des Radios, die die Tasten fürs Auto-Display (Menü, Pfeile, OK) haben könnten. */
+    private List<ResolveInfo> rvCarInfoApps() {
+        List<ResolveInfo> out = new ArrayList<ResolveInfo>();
+        try {
+            for (ResolveInfo r : getPackageManager().queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) {
+                String pk = r.activityInfo.packageName;
+                if (pk.equals(getPackageName())) continue;
+                if (pk.toLowerCase(java.util.Locale.US).contains("canbus") || RV_CARINFO.matcher(String.valueOf(r.loadLabel(getPackageManager()))).find()) out.add(r);
+            }
+        } catch (Throwable ignored) { }
+        return out;
+    }
+
+    private void rvCarKeys() {
+        if (launchSaved("rv_carkeys")) return;
+        final List<ResolveInfo> l = rvCarInfoApps();
+        if (l.isEmpty()) { rvCarKeysHelp(); return; }
+        if (l.size() == 1) { rvOpen(l.get(0)); return; }
+        String[] n = new String[l.size()];
+        for (int i = 0; i < n.length; i++) n[i] = String.valueOf(l.get(i).loadLabel(getPackageManager()));
+        new TB(this, dlg()).raw().setTitle(Rovia.t("Welche App?", "Which app?")).setItems(n, new DialogInterface.OnClickListener() {
+            public void onClick(DialogInterface d, int w) { rvOpen(l.get(w)); }
+        }).show();
+    }
+
+    private void rvOpen(ResolveInfo r) {
+        try {
+            startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .setClassName(r.activityInfo.packageName, r.activityInfo.name));
+        } catch (Throwable e) { toast(Rovia.t("Die App lässt sich nicht öffnen", "The app cannot be opened")); }
+    }
+
+    private void rvCarKeysHelp() {
+        new TB(this, dlg()).raw().setTitle(Rovia.t("Keine passende App gefunden", "No matching app found"))
+            .setMessage(Rovia.t("Die Tasten fürs Auto-Display liefert eine App des Radios, meist «Car Info» oder «Fahrzeuginfo», dort «Key Set». Sie erscheint oft erst, wenn in den Werkseinstellungen der passende CAN-Typ für das Auto gewählt ist.\n\nVor einer Änderung den jetzigen CAN-Typ abfotografieren, damit du zurück kannst. Liegen die Tasten in einer anderen App, wähle sie unter «App festlegen».",
+                "The keys for the car display come from an app of the head unit, usually «Car Info», item «Key Set». It often only appears once the matching CAN type for the car is chosen in the factory settings.\n\nTake a photo of the current CAN type before changing it, so you can go back. If the keys are in another app, choose it under «Set app»."))
+            .setPositiveButton("OK", null).show();
+    }
+
+    private void rvCarClockHelp() {
+        new TB(this, dlg()).raw().setTitle(Rovia.t("Uhr und Datum im Auto stellen", "Set clock and date in the car"))
+            .setMessage(Rovia.t("1. Zündung an, «Tasten öffnen».\n2. MENU drücken.\n3. Mit den Pfeilen zu «Benutzeranpassung – Konfiguration», OK.\n4. «Konfiguration Anzeige», OK.\n5. «Einstellung Datum und Uhrzeit», OK.\n6. Mit den Pfeilen stellen, mit OK bestätigen.\n\nDie Namen können je nach Display anders lauten. Im selben Menü stehen meist auch Sprache, Einheiten und Helligkeit.",
+                "1. Ignition on, «Open keys».\n2. Press MENU.\n3. Use the arrows to «Personalisation – configuration», OK.\n4. «Display configuration», OK.\n5. «Date and time adjustment», OK.\n6. Set with the arrows, confirm with OK.\n\nNames may differ depending on the display. Language, units and brightness are usually in the same menu."))
+            .setPositiveButton(Rovia.t("Tasten öffnen", "Open keys"), new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { rvCarKeys(); } })
+            .setNegativeButton(I18n.t("Cerrar"), null).show();
+    }
+
+    private void rvCarDisplay(LinearLayout body) {
+        LinearLayout c = section(body, Rovia.t("Auto-Display", "Car display"));
+        String own = prefs.getString("rv_carkeys", null);
+        List<ResolveInfo> l = rvCarInfoApps();
+        row(c, Rovia.t("Tasten des Auto-Displays", "Keys of the car display"), Rovia.t("Menü, Pfeile und OK wie am Originalradio, aus der App des Radios", "Menu, arrows and OK like on the original radio, from the head unit's app"),
+            own != null ? labelOf(own) : l.isEmpty() ? Rovia.t("Nicht gefunden", "Not found") : l.size() == 1 ? String.valueOf(l.get(0).loadLabel(getPackageManager())) : l.size() + " Apps",
+            new Runnable() { public void run() { rvCarKeys(); } });
+        row(c, Rovia.t("Uhr und Datum im Auto stellen", "Set clock and date in the car"), Rovia.t("Schritt für Schritt", "Step by step"), null,
+            new Runnable() { public void run() { rvCarClockHelp(); } });
+        row(c, Rovia.t("Uhr und Datum des Radios", "Clock and date of the head unit"), Rovia.t("Öffnet die Einstellungen von Android", "Opens the Android settings"), null,
+            new Runnable() { public void run() { try { startActivity(new Intent(android.provider.Settings.ACTION_DATE_SETTINGS)); } catch (Throwable e) { toast(Rovia.t("Diese Seite gibt es auf dem Radio nicht", "This page does not exist on this head unit")); } } });
+        row(c, Rovia.t("App festlegen", "Set app"), Rovia.t("Falls die Tasten in einer anderen App liegen", "If the keys are in another app"), null,
+            new Runnable() { public void run() { pickFor("rv_carkeys", Rovia.t("Tasten des Auto-Displays", "Keys of the car display")); } });
+        row(c, Rovia.t("CAN-Box", "CAN box"), Rovia.t("Was das Radio über die Verbindung zum Auto meldet", "What the head unit reports about the link to the car"), Doors.box(), null);
+    }
+
     private void catVehicle(LinearLayout body) {
+        rvCarDisplay(body);
         LinearLayout c = section(body, "Datos");
         row(c, "Tu nombre", "Aparece en el saludo de la pantalla de inicio", prefs.getString("user_name", ""), edit("user_name", "Tu nombre", ""));
         row(c, "Nombre del vehículo", null, prefs.getString("car_name", "Mi vehículo"), edit("car_name", "Nombre del vehículo", "Mi vehículo"));
@@ -19858,6 +19913,7 @@ public class Main extends Activity {
         String manual = prefs.getString("city_manual", "");
         row(w, "Ciudad", "Vacío = automática por GPS", manual.length() > 0 ? manual : (weatherNow != null && weatherNow.city != null ? weatherNow.city + " (GPS)" : "Automática"),
             edit("city_manual", "Ciudad (vacío = automática por GPS)", ""));
+        rvDriveRows(body);
         LinearLayout mo = section(body, "Mapa");
         LinearLayout ml = mo, nv = mo;
         final boolean vid = "both".equals(prefs.getString("center_card", "map"));

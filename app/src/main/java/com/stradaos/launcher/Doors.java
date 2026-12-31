@@ -31,6 +31,14 @@ final class Doors {
     static volatile int open;
     static volatile String state = "";
     static volatile boolean seen;
+    /** CAN-Typ, den der FYT-Dienst meldet (Code 1000, untere 16 Bit); −1 = unbekannt. */
+    static volatile int canId = -1;
+    private static final int M_CAN_ID = 1000;
+
+    static String box() {
+        if (canId >= 0) return "FYT · " + canId + (canId == 339 ? " (PSA Raise)" : "");
+        return state.length() > 0 ? state : Rovia.t("Keine Angabe", "No information");
+    }
 
     private static Doors me;
     private final Context ctx;
@@ -86,6 +94,7 @@ final class Doors {
                 if (can == null) { state = Rovia.t("FYT: Der Fahrzeugdienst antwortet nicht", "FYT: the vehicle service does not answer"); return; }
                 state = Rovia.t("FYT: verbunden", "FYT: connected");
                 for (int c : codes) if (c >= 0) Fyt.register(can, cb, c);
+                Fyt.register(can, cb, M_CAN_ID);
             }
             public void onServiceDisconnected(ComponentName n) {
                 can = null;
@@ -121,6 +130,7 @@ final class Doors {
 
     private void value(int code, int v) {
         if (closed) return;
+        if (code == M_CAN_ID) { canId = v & 0xFFFF; return; }
         Integer old = values.put(code, v);
         if (learner != null) {   // Anlernen: der erste Wert, der von «zu» auf «offen» springt
             if (old != null && old == 0 && v != 0) learner.onCode(code);
@@ -178,6 +188,7 @@ final class Doors {
         if (c != null) {
             if (learner != null) for (int i = 0; i <= LEARN_MAX; i++) Fyt.unregister(c, cb, i);
             else for (int k : codes) if (k >= 0) Fyt.unregister(c, cb, k);
+            Fyt.unregister(c, cb, M_CAN_ID);
         }
         if (conn != null) try { ctx.unbindService(conn); } catch (Throwable ignored) { }
         if (poll != null) poll.quit();

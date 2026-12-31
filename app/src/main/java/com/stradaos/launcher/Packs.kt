@@ -137,6 +137,24 @@ object Packs {
         return v
     }
 
+    // ── 3D ──
+
+    /** Straßen, Wasser und Wald einer Kachel der Stufe 14 für die 3D-Navigation. */
+    internal fun scene(x: Int, y: Int): List<DriveScene.Tile> {
+        val n = (1 shl 14).toDouble()
+        val west = LiveMapView.lon(x / n); val east = LiveMapView.lon((x + 1) / n); val north = LiveMapView.lat(y / n); val south = LiveMapView.lat((y + 1) / n)
+        return packs.filter { it.bbox[0] <= east && it.bbox[2] >= west && it.bbox[1] <= north && it.bbox[3] >= south }.map { p ->
+            val d = dataOf(p, 14, x, y)
+            DriveScene.Tile(d.roads.roads, d.roads.oneway, d.tile?.water.orEmpty(), d.tile?.parks.orEmpty(), d.tile?.rivers.orEmpty())
+        }
+    }
+
+    /** Die Straße am Standort: Breite, Länge, Richtung (in Fahrtrichtung), Abstand in Metern. */
+    internal fun onRoad(lat: Double, lon: Double, heading: Float): DoubleArray? = matched(lat, lon, heading)?.second?.let { s ->
+        val b = if (!heading.isNaN() && abs(shortTurn(s.bearing, heading)) > 90) s.bearing + 180.0 else s.bearing.toDouble()
+        doubleArrayOf(s.lat, s.lon, b, s.offM)
+    }
+
     // ── zeichnen ──
 
     private class Data(val tile: VectorTile?, val roads: GraphTiles.Roads)

@@ -35,8 +35,13 @@ adb shell am start -n $A.RadioActivity >/dev/null; sleep 5; shot radio
 go ajustes:7 6; shot einstellungen-karte; go inicio 3
 go ajustes:5 6; shot einstellungen-darstellung; go inicio 3
 go tema:claro 6; adb shell am start -n $A.PlayerActivity >/dev/null; sleep 4; shot musik-hell; adb shell input keyevent 85; sleep 2; shot musik-pause; go inicio 3
-go tema-premium:arco 8; go vel:50 5; shot arco-mit; go pref:ar_maint=false 3; go tema-premium:arco 8; go vel:50 5; shot arco-ohne; go tueren:18 3; go vel:20 6; shot arco-limit; go tueren:0 3; adb shell input tap 480 250; sleep 4; go vel:50 5; shot arco-karte; go ajustes:0 5; shot arco-einstellungen; go inicio 3
-adb shell wm size 720x1280; sleep 15; go vel:50 5; shot arco-hochkant; go tema-premium:cristal 8; go vel:50 5; shot start-hochkant
+go tema-premium:arco 8; go vel:50 5; shot arco-mit; go pref:ar_maint=false 3; go tema-premium:arco 8; go vel:50 5; shot arco-ohne; adb shell input tap 480 250; sleep 4; shot arco-tippen
+go pref-s:drive_quality=high 2; go navi 25; go vel:50 5; shot navi-frei
+go 'nav-ir:47.5036,16.5045,Oberpullendorf' 20; go vel:50 5; sleep 10; shot navi-abend
+adb shell input tap 1230 168; sleep 8; shot navi-hoch; adb shell input tap 1230 168; sleep 12; shot navi-oben; adb shell input tap 1230 168; sleep 5
+go tema:oscuro 25; go vel:50 5; shot navi-nacht; go navi-zu 3; shot arco-dunkel; go nav-salir 3; go tema:claro 6
+go ajustes:1 6; shot einstellungen-auto; go inicio 3
+adb shell wm size 720x1280; sleep 15; go vel:50 5; shot arco-hochkant; go navi 25; go vel:50 4; shot navi-hochkant; go navi-zu 3; go tema-premium:cristal 8; go vel:50 5; shot start-hochkant
 kill $GEO
 adb logcat -d | grep -E "FATAL EXCEPTION" -A25 | head -120 > $O/crash.txt
 adb logcat -d -s StradaOS StradaNav StradaGuard Rovia AndroidRuntime | tail -60 > $O/log.txt
