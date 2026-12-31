@@ -202,7 +202,7 @@ internal class DriveView(c: Context, private val prefs: SharedPreferences, priva
         round.visibility = GONE; turnBox.addView(round, LinearLayout.LayoutParams(d(76), d(76)))
         val col = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; setPadding(d(14), 0, 0, 0) }
         turnDist.typeface = italic; turnTo.setSingleLine(false); turnTo.maxLines = 2; turnTo.maxWidth = d(330); turnTo.ellipsize = TextUtils.TruncateAt.END
-        col.addView(turnDist); col.addView(turnTo)
+        col.addView(turnDist, LinearLayout.LayoutParams(-2, -2)); col.addView(turnTo, LinearLayout.LayoutParams(-2, -2))
         lanes.setColors(ink, 0x66CDB9DD, 0x00000000)
         col.addView(lanes, LinearLayout.LayoutParams(-2, d(34)).apply { topMargin = d(6) })
         turnBox.addView(col, LinearLayout.LayoutParams(-2, -2))
