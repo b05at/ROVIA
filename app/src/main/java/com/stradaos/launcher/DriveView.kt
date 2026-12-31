@@ -171,6 +171,10 @@ internal class DriveView(c: Context, private val prefs: SharedPreferences, priva
     private val speed = Speed(c)
     private val turnBox = LinearLayout(c); private val turnIc = Nav.ManeuverView(c); private val turnDist = tv(34f, ink, true); private val turnTo = tv(17f, soft, false)
     private val lanes = Nav.LaneStripView(c)
+    private val round = Round(c)
+    /** Richtung der Ausfahrt aus dem nächsten Kreisverkehr gegenüber der Einfahrt in Grad (rechts positiv). */
+    @Volatile private var roundTurn = Float.NaN
+    private val oneWays = HashMap<Int, Boolean>()
     private val bar = LinearLayout(c); private val barMain = tv(17f, ink, true); private val barSub = tv(12.5f, soft, false)
     private val barIc = ic("location_on", ink); private val stop = ic("add_circle", ink)
     private val street = tv(14f, ink, true)
@@ -194,6 +198,7 @@ internal class DriveView(c: Context, private val prefs: SharedPreferences, priva
 
         turnBox.gravity = Gravity.CENTER_VERTICAL; turnBox.background = round(glass, 22f, 0x40FF5CA8); turnBox.setPadding(d(16), d(12), d(22), d(12))
         turnBox.addView(turnIc, LinearLayout.LayoutParams(d(58), d(58)))
+        round.visibility = GONE; turnBox.addView(round, LinearLayout.LayoutParams(d(76), d(76)))
         val col = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; setPadding(d(14), 0, 0, 0) }
         turnDist.typeface = italic; turnTo.maxLines = 2; turnTo.setSingleLine(false); turnTo.ellipsize = TextUtils.TruncateAt.END
         col.addView(turnDist); col.addView(turnTo)
@@ -287,6 +292,35 @@ internal class DriveView(c: Context, private val prefs: SharedPreferences, priva
         }
     }
 
+    /** Kreisverkehr von oben: Einfahrt unten, der Weg bis zur Ausfahrt leuchtet, ein Punkt läuft ihn ab. In der Mitte die Nummer. */
+    private inner class Round(c: Context) : View(c) {
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
+        private val r = RectF(); private val head = android.graphics.Path()
+        var exit = ""
+        override fun onDraw(c: Canvas) {
+            val w = width.toFloat(); val x = w / 2; val y = w * .47f; val q = w * .25f; val t = if (roundTurn.isNaN()) 0f else roundTurn
+            val left = Packs.leftHand(); val sweep = if (left) 180f + t else 180f - t; val sg = if (left) 1f else -1f
+            r.set(x - q, y - q, x + q, y + q)
+            p.style = Paint.Style.STROKE; p.strokeWidth = w * .105f; p.color = 0x66CDB9DD
+            c.drawCircle(x, y, q, p)
+            for (a in 0..3) { val an = Math.toRadians(90.0 * a); c.drawLine(x + q * cos(an).toFloat(), y + q * sin(an).toFloat(), x + w * .39f * cos(an).toFloat(), y + w * .39f * sin(an).toFloat(), p) }
+            p.color = 0xFF5CF2FF.toInt(); p.strokeWidth = w * .115f
+            c.drawLine(x, w * .97f, x, y + q, p); c.drawArc(r, 90f, sg * sweep, false, p)
+            val an = Math.toRadians((90 + sg * sweep).toDouble()); val ca = cos(an).toFloat(); val sa = sin(an).toFloat(); val e = w * .36f
+            c.drawLine(x + q * ca, y + q * sa, x + e * ca, y + e * sa, p)
+            p.style = Paint.Style.FILL; head.reset(); val h = w * .15f; val tip = w * .50f
+            head.moveTo(x + tip * ca, y + tip * sa); head.lineTo(x + e * ca - h * sa, y + e * sa + h * ca); head.lineTo(x + e * ca + h * sa, y + e * sa - h * ca); head.close(); c.drawPath(head, p)
+            // laufender Punkt: Einfahrt, Bogen, Ausfahrt
+            val f = (SystemClock.uptimeMillis() % 1700L) / 1700f; val k = f * 1.3f - .15f
+            val px: Float; val py: Float
+            if (k < 0) { px = x; py = y + q + (w * .97f - y - q) * (-k / .15f) } else if (k > 1) { val d = q + (e - q) * ((k - 1) / .15f); px = x + d * ca; py = y + d * sa }
+            else { val b = Math.toRadians((90 + sg * sweep * k).toDouble()); px = x + q * cos(b).toFloat(); py = y + q * sin(b).toFloat() }
+            p.color = 0xFFFFFFFF.toInt(); c.drawCircle(px, py, w * .062f, p)
+            if (exit.isNotEmpty()) { p.color = ink; p.textAlign = Paint.Align.CENTER; p.typeface = Typeface.DEFAULT_BOLD; p.textSize = w * .27f; c.drawText(exit, x, y - (p.ascent() + p.descent()) / 2, p) }
+        }
+    }
+    private val EXIT = Regex("(?:salida|exit) (\\d+)", RegexOption.IGNORE_CASE)
+
     // ── von außen ──
 
     fun fix(l: Location) {
@@ -343,6 +377,9 @@ internal class DriveView(c: Context, private val prefs: SharedPreferences, priva
         }
         val st = Nav.currentStep()
         turnIc.setIcon(st?.icon ?: 0)
+        val ring = st?.icon == 8
+        turnIc.visibility = if (ring) GONE else VISIBLE; round.visibility = if (ring) VISIBLE else GONE
+        if (ring) round.exit = EXIT.find(st?.instruction.orEmpty())?.groupValues?.get(1).orEmpty()
         turnDist.text = if (Nav.rerouting) I18n.t("Recalculando…") else Nav.fmtStepDist(if (Nav.offlineOffRoute) Nav.offRouteM else Nav.distToStepM, mph)
         turnTo.text = if (Nav.offlineOffRoute) I18n.t("Sin conexión · vuelve a la ruta") else st?.instruction?.let { I18n.t(it) } ?: r.destName.orEmpty()
         turnTo.maxWidth = min(d(330), max(d(150), (width * .42f).toInt()))
@@ -359,13 +396,20 @@ internal class DriveView(c: Context, private val prefs: SharedPreferences, priva
     fun pause() { if (!running) return; running = false; Choreographer.getInstance().removeFrameCallback(frame); gl.onPause() }
     fun destroy() { pause(); dead = true; work.shutdownNow(); ui.removeCallbacksAndMessages(null) }
 
-    private var lastFrame = 0L
+    private var lastFrame = 0L; private var lastPulse = 0L
     private val frame = object : Choreographer.FrameCallback {
         override fun doFrame(t: Long) {
             if (!running) return
             val now = SystemClock.uptimeMillis()
             // im Stand reichen wenige Bilder: das Radio bleibt kühl
             if (now - lastFrame >= if (motion.v < 0.5f && !scene.busy) 90 else 30) { lastFrame = now; gl.requestRender() }
+            if (Nav.active != null && now - lastPulse > 45) {
+                // das Zeichen in der Anzeige lebt, kurz vor dem Manöver pulsiert es
+                lastPulse = now
+                if (round.visibility == VISIBLE) round.invalidate()
+                val k = if (Nav.distToStepM < 220) 1f + .10f * sin(now % 100000L / 170f) else 1f
+                turnIc.scaleX = k; turnIc.scaleY = k
+            }
             if (panAt != 0L && now - panAt > 12000) { panAt = 0; panX = 0f; panZ = 0f; view() }
             Choreographer.getInstance().postFrameCallback(this)
         }
@@ -458,6 +502,8 @@ internal class DriveView(c: Context, private val prefs: SharedPreferences, priva
         private var ok = false
         private lateinit var sky: Prog; private lateinit var flat: Prog; private lateinit var glow: Prog; private lateinit var edge: Prog; private lateinit var fill: Prog; private lateinit var mark: Prog
         private lateinit var path: Prog; private lateinit var house: Prog; private lateinit var plant: Prog; private lateinit var car: Prog; private lateinit var spot: Prog
+        private lateinit var shade: Prog; private lateinit var walk: Prog; private lateinit var ring: Prog; private lateinit var isle: Prog; private lateinit var live: Prog; private lateinit var sign: Prog
+        private var gemVbo = 0; private var gemN = 0
         private var quad = 0; private var carVbo = 0; private var carN = 0; private var beam = 0; private var beamN = 0
         private val chunks = LinkedHashMap<Long, Loaded>()
         private val ready = ConcurrentLinkedQueue<DriveScene.Mesh>()
@@ -482,6 +528,8 @@ internal class DriveView(c: Context, private val prefs: SharedPreferences, priva
                 val s = DriveShaders
                 sky = Prog(s.SKY_V, s.SKY_F); flat = Prog(s.V, s.FLAT_F); glow = Prog(s.V, s.GLOW_F); edge = Prog(s.V, s.EDGE_F); fill = Prog(s.V, s.FILL_F); mark = Prog(s.V, s.MARK_F)
                 path = Prog(s.V, s.PATH_F); house = Prog(s.V, s.HOUSE_F); plant = Prog(s.V, s.PLANT_F); car = Prog(s.V, s.CAR_F); spot = Prog(s.V, s.SPOT_F)
+                shade = Prog(s.V, s.SHADE_F); walk = Prog(s.V, s.WALK_F); ring = Prog(s.V, s.RING_F); isle = Prog(s.V, s.ISLE_F); live = Prog(s.V, s.LIVE_F); sign = Prog(s.V, s.SIGN_F)
+                val gem = DriveTurns.gem(); gemVbo = vbo(gem); gemN = gem.size / DriveScene.STRIDE
                 quad = vbo(floatArrayOf(-1f, 0f, -1f, -1f, -1f, 0f, 1f, 0f, -1f, 1f, -1f, 0f, 1f, 0f, 1f, 1f, 1f, 0f, -1f, 0f, -1f, -1f, -1f, 0f, 1f, 0f, 1f, 1f, 1f, 0f, -1f, 0f, 1f, -1f, 1f, 0f,
                     -1f, -1f, 0f, 0f, 0f, 0f, 1f, -1f, 0f, 0f, 0f, 0f, 1f, 1f, 0f, 0f, 0f, 0f, -1f, -1f, 0f, 0f, 0f, 0f, 1f, 1f, 0f, 0f, 0f, 0f, -1f, 1f, 0f, 0f, 0f, 0f))
                 val cm = DriveScene.car(); carVbo = vbo(cm); carN = cm.size / DriveScene.STRIDE
@@ -556,10 +604,13 @@ internal class DriveView(c: Context, private val prefs: SharedPreferences, priva
             val cx = motion.x; val cy = motion.y; val hd = motion.hd
             val have = !cx.isNaN()
             val m = if (have) DriveScene.metres(cy) else 1.0
-            val want = mode.toFloat()
-            cm = if (cm < 0) want else if (abs(cm - want) < .01f) want else cm + (want - cm) * .13f
+            turns(cx, cy, m)
+            // vor Kreisverkehr und Abzweig steigt die Kamera etwas, damit man alles überblickt
+            val busyTurn = mode == 0 && turns.any { it.side != 0 && it.s < 125 && (it.s > 4 || it.round && !it.exit.isNaN() && it.exit > -4) }
+            val want = if (busyTurn) .45f else mode.toFloat()
+            cm = if (cm < 0) want else if (abs(cm - want) < .01f) want else cm + (want - cm) * if (busyTurn || cm < 1 && mode == 0) .06f else .13f
             val fwx = sin(hd); val fwz = -cos(hd); val rx = cos(hd); val rz = sin(hd)
-            val lane = 1.6f; val lx = rx * lane; val lz = rz * lane
+            val lane = DriveTurns.lane(turns, 0f); val lx = rx * lane; val lz = rz * lane
             // Standpunkt je Ansicht: zurück, hoch, Blick voraus, Blickhöhe, Öffnung
             val tall = h > w; val fast = min(1f, motion.v / 33f)
             val a = min(1f, cm); val b = max(0f, cm - 1)
@@ -615,19 +666,28 @@ internal class DriveView(c: Context, private val prefs: SharedPreferences, priva
                 }
             }
             use(flat); GLES20.glUniform1f(flat.u("uKind"), 1f); layer(flat, DriveScene.RIVER)
+            GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+            if (deco && level < 2) { layer(shade, DriveScene.SHADE); GLES20.glDisable(GLES20.GL_BLEND); layer(walk, DriveScene.WALK) }
             GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE); layer(glow, DriveScene.GLOW); GLES20.glDisable(GLES20.GL_BLEND)
-            layer(edge, DriveScene.EDGE); layer(fill, DriveScene.FILL)
+            layer(edge, DriveScene.EDGE); layer(fill, DriveScene.FILL); layer(ring, DriveScene.RING)
             GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA); layer(mark, DriveScene.MARK)
+            // Abbiegespuren vor dem nächsten Manöver
+            DriveTurns.lanes(turns, track, (along % 9000).toFloat(), bRoad, bEdge, bMark, bLive)
+            if (bRoad.n > 0) {
+                GLES20.glDisable(GLES20.GL_BLEND); use(edge); once(edge, 0f, 0f, 0f, 0f, bEdge); use(fill); once(fill, 0f, 0f, 0f, 0f, bRoad)
+                GLES20.glEnable(GLES20.GL_BLEND); use(mark); once(mark, 0f, 0f, 0f, 0f, bMark)
+            }
 
             // Fahrweg
             val n = motion.ahead(pts, if (b > .5f) 2200f else 760f)
             if (n > 1) {
-                DriveScene.path(band, pts, n, ((motion.along.coerceAtLeast(0.0)) % 9000).toFloat(), lane)
+                DriveScene.path(band, pts, n, ((motion.along.coerceAtLeast(0.0)) % 9000).toFloat()) { DriveTurns.lane(turns, it) }
                 val wide = if (b > .3f) 1f + b * (topH / 330f) * 1.6f else 1f
                 use(path); GLES20.glUniform1f(path.u("uWide"), 0f)
                 if (wide > 1.01f) { widen(band, wide) }
                 once(path, 0f, 0f, 0f, 0f, band)
             }
+            if (bLive.n > 0) { use(live); once(live, 0f, 0f, 0f, 0f, bLive) }
             val r = motion.route
             use(spot)
             if (r != null) {
@@ -635,6 +695,12 @@ internal class DriveView(c: Context, private val prefs: SharedPreferences, priva
                 if (hypot(dx, dz) < far) {
                     GLES20.glUniform1f(spot.u("uBeam"), 0f); GLES20.glUniform4f(spot.u("uTint"), 1f, .82f, .42f, .85f); once(spot, dx, 0f, dz, 0f, plate(9f, 9f, 0f))
                 }
+            }
+            // Ausfahrt aus dem Kreisverkehr
+            val beat = .5f + .5f * sin((SystemClock.uptimeMillis() % 100000L) / 210f)
+            for (t in turns) if (t.round && !t.exit.isNaN() && t.exit > -3 && t.exit < 330) {
+                track.at(t.exit + 7, spotAt); GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE); val q = 5f + 2.5f * beat
+                GLES20.glUniform1f(spot.u("uBeam"), 0f); GLES20.glUniform4f(spot.u("uTint"), 1f, .78f, .35f, .9f); once(spot, spotAt[0], 0f, spotAt[1], 0f, plate(q, q, 0f)); GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
             }
             // Schatten
             val big = if (b > 0) 1f + b * (topH / 330f) * 4f else 1f
@@ -644,7 +710,21 @@ internal class DriveView(c: Context, private val prefs: SharedPreferences, priva
 
             // alles, was steht
             GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glDepthMask(true)
-            if (deco && level < 2) { if (b < .6f) layer(house, DriveScene.HOUSE); layer(plant, DriveScene.PLANT) }
+            if (deco && level < 2) { if (b < .6f) {
+                layer(house, DriveScene.HOUSE)
+                // Balkone, Türen, Lampen nur in der Nähe
+                if (level < 1 || !auto) for (l in list) if (hypot(ox(l), oz(l)) < 390) draw(house, l.vbo, l.m.from[DriveScene.FINE], l.m.from[DriveScene.FINE + 1] - l.m.from[DriveScene.FINE], ox(l), 0f, oz(l), 0f)
+            }; layer(plant, DriveScene.PLANT) }
+            layer(isle, DriveScene.ISLE)
+            // Leuchttafeln und Ausfahrtszeichen: immer sichtbar, auch hinter Häusern
+            if (b < .5f && turns.isNotEmpty()) {
+                GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA); use(sign)
+                val nextUp = turns.firstOrNull { it.side != 0 && it.s > 1 }
+                if (nextUp != null && nextUp.s < 260 && DriveTurns.sign(nextUp, track, tmp2)) { GLES20.glUniform1f(sign.u("uShow"), ((260 - nextUp.s) / 60f).coerceIn(0f, 1f) * ((nextUp.s - 1) / 9f).coerceIn(0f, 1f)); once(sign, 0f, 0f, 0f, 0f, tmp2) }
+                GLES20.glUniform1f(sign.u("uShow"), 1f)
+                for (t in turns) if (t.round && !t.exit.isNaN() && t.exit > 3 && t.exit < 260) { track.at(t.exit + 7, spotAt); draw(sign, gemVbo, 0, gemN, spotAt[0], 3f + .7f * beat, spotAt[1], (SystemClock.uptimeMillis() % 6283L) / 1000f * 2f) }
+                GLES20.glDisable(GLES20.GL_BLEND); GLES20.glEnable(GLES20.GL_DEPTH_TEST)
+            }
             if (b > .3f) GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
             use(car); GLES20.glUniform1f(car.u("uBrake"), motion.braking)
             if (big > 1.01f) { grow(big); once(car, lx, 0f, lz, hd, grown) } else draw(car, carVbo, 0, carN, lx, 0f, lz, hd)
@@ -664,6 +744,68 @@ internal class DriveView(c: Context, private val prefs: SharedPreferences, priva
             GLES20.glDepthMask(true)
             busy = cm != want || ready.isNotEmpty()
             pace()
+        }
+
+        // ── Manöver voraus ──
+        private var turns: List<DriveTurns.Turn> = emptyList()
+        private var along = 0.0
+        private val bRoad = DriveScene.Buf(2048); private val bEdge = DriveScene.Buf(2048); private val bMark = DriveScene.Buf(2048); private val bLive = DriveScene.Buf(4096); private val tmp2 = DriveScene.Buf(1024)
+        private val spotAt = FloatArray(4)
+        private var line: DriveMotion.Line? = null; private var tcx = 0.0; private var tcy = 0.0; private var tm = 1.0
+        private val exits = HashMap<Int, Double>()
+        private val track = object : DriveTurns.Track {
+            override fun at(s: Float, o: FloatArray) {
+                val l = line ?: return; val a = along + s
+                o[0] = ((l.px(a) - tcx) * tm).toFloat(); o[1] = ((l.py(a) - tcy) * tm).toFloat()
+                val dx = l.px(a + 1.2) - l.px(a - 1.2); val dy = l.py(a + 1.2) - l.py(a - 1.2); val q = hypot(dx, dy)
+                if (q < 1e-13) { o[2] = 0f; o[3] = -1f } else { o[2] = (dx / q).toFloat(); o[3] = (dy / q).toFloat() }
+            }
+        }
+
+        private fun turns(cx: Double, cy: Double, m: Double) {
+            val l = motion.route
+            if (l !== line) { line = l; exits.clear(); synchronized(oneWays) { oneWays.clear() } }
+            along = motion.along; tcx = cx; tcy = cy; tm = m
+            val idx = l?.route?.stepPtIdx
+            if (l == null || along < 0 || idx == null) { turns = emptyList(); roundTurn = Float.NaN; return }
+            val out = ArrayList<DriveTurns.Turn>(3)
+            for (i in l.route.steps.indices) {
+                if (i >= idx.size) break
+                val s = (l.cum[idx[i].coerceIn(0, l.n - 1)] - along).toFloat(); val st = l.route.steps[i]
+                if (s < -260 || st.icon == 0 && st.lanes == null || st.icon == 9) continue
+                if (s > 340 || out.size > 3) break
+                val one = synchronized(oneWays) { oneWays[i] }
+                if (one == null && st.lanes != null) {
+                    synchronized(oneWays) { oneWays[i] = false }
+                    val p = l.cum[idx[i].coerceIn(0, l.n - 1)] - 25; val x = l.px(p); val y = l.py(p); val h = Math.toDegrees(atan2(l.px(p + 3) - x, -(l.py(p + 3) - y))).toFloat()
+                    try { work.execute { val v = Packs.oneWay(LiveMapView.lat(y), LiveMapView.lon(x), (h + 360) % 360); synchronized(oneWays) { oneWays[i] = v } } } catch (_: Throwable) { }
+                }
+                val t = DriveTurns.Turn(s, st.icon, st.lanes, one ?: false)
+                if (t.round) {
+                    val e = exits[i] ?: find(t)?.also { exits[i] = it }
+                    if (e != null) t.exit = (e - along).toFloat()
+                    if (s < -20 && (e == null || t.exit < -12)) continue
+                    if (e != null && s > -5) {
+                        // Winkel der Ausfahrt für das Zeichen in der Anzeige
+                        val a0 = along + s; val hi = atan2(l.px(a0 - 6) - l.px(a0 - 18), -(l.py(a0 - 6) - l.py(a0 - 18))); val ho = atan2(l.px(e + 18) - l.px(e + 6), -(l.py(e + 18) - l.py(e + 6)))
+                        if (out.none { it.round }) roundTurn = (((Math.toDegrees(ho - hi) + 540) % 360) - 180).toFloat()
+                    }
+                } else if (s < -20) continue
+                out += t
+            }
+            turns = out
+        }
+
+        /** Den Ring zur Einfahrt suchen und messen, wo die Route ihn verlässt. */
+        private fun find(t: DriveTurns.Turn): Double? {
+            track.at(t.s + 3, spotAt); var best: FloatArray? = null; var bd = 16f
+            for (c in chunks.values) for (r in c.m.rounds) {
+                val x = ((c.m.wx - tcx) * tm).toFloat() + r[0]; val z = ((c.m.wy - tcy) * tm).toFloat() + r[1]; val d = abs(hypot(x - spotAt[0], z - spotAt[1]) - r[2])
+                if (d < bd) { bd = d; best = floatArrayOf(x, z, r[2], r[3]) }
+            }
+            val b = best ?: return null
+            val e = DriveTurns.exit(t, track, b[0], b[1], b[2], b[3])
+            return if (e.isNaN()) null else along + e
         }
 
         private val grown = DriveScene.Buf(8192); private var grownK = 0f
@@ -691,7 +833,7 @@ internal class DriveView(c: Context, private val prefs: SharedPreferences, priva
         private fun load(cx: Double, cy: Double, m: Double, ax: Float, az: Float, reach: Float) {
             ready.poll()?.let { me ->
                 val k = key(me.x, me.y)
-                if (me.data.isNotEmpty()) chunks[k] = Loaded(me, vbo(me.data)) else chunks[k] = Loaded(me, 0)
+                if (me.data.isNotEmpty()) chunks[k] = Loaded(me, vbo(me.data)).also { me.data = FloatArray(0) } else chunks[k] = Loaded(me, 0)
                 synchronized(asked) { asked.remove(k) }
             }
             if (frameNo % 8 != 1L) return

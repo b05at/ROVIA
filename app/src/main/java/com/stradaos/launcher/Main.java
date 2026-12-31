@@ -211,6 +211,7 @@ public class Main extends Activity {
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
         getWindow().setBackgroundDrawable(new ColorDrawable(BG));
         prefs = getSharedPreferences("launcher", MODE_PRIVATE);
+        if (!prefs.getBoolean("rv_308", false)) prefs.edit().putBoolean("rv_308", true).putString("carb_car", "hatch_black").apply();   // einmal auf den schwarzen 308, danach frei wählbar
         if (!prefs.getBoolean("rovia_init", false))   // erster Start: das ROVIA-Theme, die Navigation in der Karte
             prefs.edit().putBoolean("rovia_init", true).putString("premium_theme", Cristal.ID).putString("nav_app", "internal")
                 .putInt("map_style_day", MapStyle.CLEAN).putInt("map_style_night", MapStyle.MIDNIGHT).apply();
@@ -1920,8 +1921,16 @@ public class Main extends Activity {
         try {
             getWindow().getDecorView().setSystemUiVisibility(
                 View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                | (hlOpen ? 0 : View.SYSTEM_UI_FLAG_FULLSCREEN) | nav | 0x00001000 /* IMMERSIVE_STICKY, API 19 */);
+                | (hlOpen ? 0 : View.SYSTEM_UI_FLAG_FULLSCREEN) | nav | 0x00001000 /* IMMERSIVE_STICKY, API 19 */
+                | (SDK >= 26 && LIGHT && drive == null ? 0x10 /* LIGHT_NAVIGATION_BAR */ : 0));
         } catch (Exception ignored) { }
+        // sichtbare Systemleiste in der Farbe des Themes statt weiß
+        if (SDK >= 21) try {
+            getWindow().clearFlags(0x08000000 /* TRANSLUCENT_NAVIGATION */);
+            getWindow().addFlags(0x80000000 /* DRAWS_SYSTEM_BAR_BACKGROUNDS */);
+            getWindow().setNavigationBarColor(drive != null ? 0xFF140A24 : LIGHT ? (SDK >= 26 ? BG : 0xFF5B616C) : BG);
+            if (SDK >= 29) getWindow().setNavigationBarContrastEnforced(false);
+        } catch (Throwable ignored) { }
         // Android 11+: la barra de navegación y la barra de tareas se esconden (o vuelven) con el método nuevo
         if (SDK >= 30) try { Bars.navigation(getWindow(), nav != 0); } catch (Throwable ignored) { }
     }
@@ -2072,6 +2081,7 @@ public class Main extends Activity {
         });
         root.addView(drive, new FrameLayout.LayoutParams(-1, -1));
         if (resumed) drive.resume();
+        immersive();
         if (Double.isNaN(wLat) || Double.isNaN(wLon)) seedLastLocation();
         if (!Double.isNaN(wLat) && !Double.isNaN(wLon)) {
             Location l = new Location(LocationManager.GPS_PROVIDER);   // bis zum nächsten GPS-Wert: der letzte Ort
@@ -2088,11 +2098,14 @@ public class Main extends Activity {
         drive = null;
         d.destroy();
         root.removeView(d);
+        immersive();
     }
 
     private void build0(int W, int H) {
         if (getPackageName().endsWith(".debug")) android.util.Log.i("StradaCristal", "armar " + W + "x" + H);
         root.removeAllViews();
+        rvCar = null;
+        immersive();   // Farbe der Systemleiste passend zum Theme
         idleView = null; idleClock = idleDate = idleSpeedTv = null; idleGauge = null;
         // versión de prueba: simular otra pantalla (p. ej. una ancha de 1920x720 en una tablet)
         int sim = getPackageName().endsWith(".debug") ? prefs.getInt("sim_screen", 0) : 0;
@@ -2735,28 +2748,12 @@ public class Main extends Activity {
             else car.setImageBitmap(CarPhoto.cardCrop(photo, (int) (264 * s), (int) ((160 + dy) * s), 16 * s));
             car.setScaleType(ImageView.ScaleType.FIT_CENTER);
             place(card, car, 18, 78, 264, 160 + dy);
+            rvCarOver(card, car, 18, 78, 264, 160 + dy, -90);
             car.setOnLongClickListener(new View.OnLongClickListener() {
                 public boolean onLongClick(View v) { photoMenu(); return true; }
             });
         } else {
-            LinearLayout ph = new LinearLayout(this);
-            ph.setOrientation(LinearLayout.VERTICAL);
-            ph.setGravity(Gravity.CENTER);
-            ph.setBackground(round(INNER, 16));
-            ImageView ic = icon("directions_car", 72);
-            ic.setAlpha(0.35f);
-            ph.addView(ic, new LinearLayout.LayoutParams((int) (72 * s), (int) (72 * s)));
-            TextView t = tv("Toca para poner la foto de tu vehículo", 12, MUTED, false);
-            t.setSingleLine(false);   // con fuentes anchas (Samsung) se salía por la izquierda
-            t.setMaxLines(2);
-            t.setGravity(Gravity.CENTER);
-            t.setPadding((int) (12 * s), (int) (6 * s), (int) (12 * s), 0);
-            ph.addView(t, new LinearLayout.LayoutParams(-1, -2));
-            if (152 + dy < 110) t.setVisibility(View.GONE);   // con el velocímetro analógico el recuadro es bajo
-            place(card, ph, 18, 82, 264, 152 + dy);
-            ph.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) { pickPhoto(); }
-            });
+            rvCarAt(card, 18, 78, 264, 160 + dy);   // der 308 statt «Foto hinzufügen»
         }
 
         FrameLayout box = new FrameLayout(this);
@@ -5754,6 +5751,7 @@ public class Main extends Activity {
             }
             pv.setOnClickListener(cardTap);
             pv.setOnLongClickListener(photoLong);
+            rvCarOver(card, pv, px0, cy + 4, pw, ch - 8, -90);
         } else if (emptyPhotoSlot) {
             final View slot = new View(this);
             place(card, slot, px0, cy + 4, pw, ch - 8);
@@ -5763,23 +5761,7 @@ public class Main extends Activity {
                 android.util.Log.w("StradaPromo", "hueco " + l[0] + "," + l[1] + "," + slot.getWidth() + "," + slot.getHeight());
             }}, 2500);
         } else {
-            LinearLayout ph = new LinearLayout(this);
-            ph.setOrientation(LinearLayout.VERTICAL);
-            ph.setGravity(Gravity.CENTER);
-            ph.setBackground(round(Prem.soft(LIGHT), 16));
-            float is = Math.min(56, ch * 0.45f);
-            ImageView ic = icon("directions_car", is);
-            ic.setAlpha(0.4f);
-            ph.addView(ic, new LinearLayout.LayoutParams((int) (is * s), (int) (is * s)));
-            TextView t = tv("Toca para poner la foto de tu vehículo", 12, MUTED, false);
-            t.setSingleLine(false);
-            t.setMaxLines(2);
-            t.setGravity(Gravity.CENTER);
-            t.setPadding((int) (10 * s), (int) (4 * s), (int) (10 * s), 0);
-            ph.addView(t, new LinearLayout.LayoutParams(-1, -2));
-            if (ch < 90) t.setVisibility(View.GONE);
-            place(card, ph, px0, cy + 4, pw, ch - 8);
-            ph.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { pickPhoto(); } });
+            rvCarAt(card, px0, cy + 4, pw, ch - 8);
         }
         float ox = sk * (stripY + stripH) / hh + m;   // la barrita del mantenimiento sigue el borde inclinado
         if (oilHome) premOilStrip(card, ox, stripY, w - ox - m, stripH);
@@ -5959,11 +5941,9 @@ public class Main extends Activity {
         float labelY = carSpeed ? gy + D + 2 : y + Math.max(4, (hh - carMax - labelH - 4) * 0.40f);
         // el carro (y su sombra) llega hasta abajo: en horizontal, hasta el borde de la pantalla
         float carY = labelY + labelH + 2, carH = Math.max(60, carSpeed ? y + hh - carY : Math.min(carMax, y + hh - carY));
-        String col = Faro.car(prefs.getString("faro_car", "silver"));
-        Faro.Car car = new Faro.Car(this, col, LIGHT);
-        place(board, car, x, carY, w, carH);
-        car.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { showSettings(C_VEHICLE); } });
-        car.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) { chooseFaroCar(); return true; } });
+        rvCarAt(board, x, carY, w, carH);   // der 308, Front zum Tacho
+        rvCar.rot = 180;
+        rvCar.rest = Faro.carRect(w * s, carH * s);
         // faros: encendidos en oscuro; al pasar de claro a oscuro se encienden y de oscuro a claro se apagan
         android.graphics.RectF cr = Faro.carRect(w * s, carH * s);
         float lampY = carY + (cr.top + cr.height() * Faro.LAMP_Y) / s;
@@ -12474,7 +12454,7 @@ public class Main extends Activity {
 
     // ── mantenimientos: dos a la vista, los más próximos primero, con flechas ──
 
-    private boolean arMaintOn() { return prefs.getBoolean("ar_maint", true); }
+    private boolean arMaintOn() { return prefs.getBoolean("ar_maint2", false); }
 
     private void buildArcoMaint() {
         if (!arMaintOn()) return;
@@ -12777,11 +12757,7 @@ public class Main extends Activity {
         }
         View car = new Arco.Car(this, photo, cut, Carbono.car(prefs.getString("carb_car", "hatch_black")), LIGHT, RED);
         place(card, car, p - 4, textB, pw, ph);
-        rvCar = new Rovia.Car(this, Carbono.car(prefs.getString("carb_car", "hatch_black")), LIGHT);
-        rvCar.toLeft = true;
-        rvCar.instead = car;
-        place(card, rvCar, p - 4, textB, pw, ph);
-        rvCar.doors();
+        rvCarOver(card, car, p - 4, textB, pw, ph, 90);
         car.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { showSettings(C_VEHICLE); } });
         car.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) { photoMenu(); return true; } });
         card.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { showSettings(C_VEHICLE); } });
@@ -13088,6 +13064,7 @@ public class Main extends Activity {
         place(card, car, carCx - vw / 2, top - (vh - chF) / 2, vw, vh);
         car.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { showSettings(C_VEHICLE); } });
         car.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) { chooseCarbCar(); return true; } });
+        rvCarOver(card, car, carCx - vw / 2, 0, vw, hh, 0);
         // velocímetro digital: «Velocidad» (y el GPS/OBD) y el número grande con su unidad
         if (carSpeed) {
             LinearLayout lab = new LinearLayout(this);
@@ -13133,6 +13110,27 @@ public class Main extends Activity {
 
     /** Elegir el color del carro de Carbono (presión larga sobre el carro o Ajustes → Personalización). */
     private Rovia.Car rvCar;
+
+    private Rovia.Car rvNewCar() { return new Rovia.Car(this, Carbono.car(prefs.getString("carb_car", "hatch_black")), LIGHT); }
+
+    /** Der 308 von oben, mit Türen, die auf- und zuschwingen: in jedem Theme der Platz für das Auto. */
+    private void rvCarAt(FrameLayout f, float x, float y, float w, float h) {
+        rvCar = rvNewCar();
+        place(f, rvCar, x, y, w, h);
+        rvCar.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { showSettings(C_VEHICLE); } });
+        rvCar.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) { rvCarMenu(); return true; } });
+        rvCar.doors();
+    }
+
+    /** Nur bei offener Tür: der 308 an der Stelle von «instead» (eigenes Foto, Geschwindigkeit, Auto des Themes). */
+    private void rvCarOver(FrameLayout f, View instead, float x, float y, float w, float h, float rot) {
+        rvCar = rvNewCar();
+        rvCar.rot = rot;
+        rvCar.instead = instead;
+        place(f, rvCar, x, y, w, h);
+        rvCar.doors();
+    }
+
     private String rvTabBefore;      // Bereich, der vor dem Öffnen der Tür zu sehen war
     private boolean rvHidBefore;
 
@@ -13804,12 +13802,9 @@ public class Main extends Activity {
                 else car.setImageBitmap(CarPhoto.cardCrop(photo, (int) (pw * s), (int) (ph * s), 12 * s));
                 car.setScaleType(ImageView.ScaleType.FIT_CENTER);
                 place(card, car, m - 4, 34, pw, ph);
-            } else {
-                ImageView ic = icon("directions_car", 56);
-                ic.setAlpha(0.4f);
-                place(card, ic, (w - 56) / 2, 34 + (ph - 56) / 2, 56, 56);
-            }
-        }
+                rvCarOver(card, car, m - 4, 34, pw, ph, -90);
+            } else rvCarAt(card, m - 4, 34, pw, ph);
+        } else rvCarOver(card, carGauge != null ? carGauge : sv, m - 4, 30, w - 2 * m + 8, (oilHome ? stripY : hh) - 34, -90);   // Tür auf: das Auto statt der Geschwindigkeit
         if (oilHome) premOilStrip(card, m - 4, stripY, w - 2 * m + 8, stripH);
         else { oilValTv = null; oilBar = null; oilBarBg = null; oilLblTv = null; oilIc = null; }
         card.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
@@ -19711,7 +19706,7 @@ public class Main extends Activity {
         LinearLayout pn = section(body, "Ajustes de " + Prem.name(pid));
         if (Arco.ID.equals(pid)) {
             toggle(pn, Rovia.t("Wartungshinweise anzeigen", "Show maintenance reminders"), Rovia.t("Die Karten unter dem Tacho. Aus: mehr Platz für Tacho und Karte; die Wartung bleibt in den Einstellungen", "The cards below the speedometer. Off: more room for speedometer and map; maintenance stays in the settings"),
-                arMaintOn(), new IntCb() { public void on(int i) { prefs.edit().putBoolean("ar_maint", i == 1).apply(); rebuild(); showSettings(settingsCat); } });
+                arMaintOn(), new IntCb() { public void on(int i) { prefs.edit().putBoolean("ar_maint2", i == 1).apply(); rebuild(); showSettings(settingsCat); } });
             rvDoorRows(pn);
             // 2.55: el carro de Carbono (acostado) se ve mientras no haya foto de Tu vehículo
             final String[] acols = Carbono.CAR_COLORS;

@@ -8,7 +8,7 @@ adb shell settings put system time_12_24 24; adb shell wm size 1280x720; adb she
 adb push musik /sdcard/Music/ >/dev/null
 adb install -r -g rovia.apk | tail -1
 adb shell cmd notification allow_listener $A.MediaListener
-( while true; do adb emu geo fix 16.52356 47.84545 180 9 27 >/dev/null 2>&1; sleep 2; done ) & GEO=$!
+( echo '16.52356 47.84545' > /tmp/ort; while true; do adb emu geo fix $(cat /tmp/ort) 180 9 27 >/dev/null 2>&1; sleep 2; done ) & GEO=$!
 adb logcat -c
 go saltar 14; go idioma:de 8; go unidad:kmh 3; go pref:hide_navbar=true 4
 go karten:AT:at-burgenland,at-niederosterreich,at-wien 5
@@ -35,11 +35,18 @@ adb shell am start -n $A.RadioActivity >/dev/null; sleep 5; shot radio
 go ajustes:7 6; shot einstellungen-karte; go inicio 3
 go ajustes:5 6; shot einstellungen-darstellung; go inicio 3
 go tema:claro 6; adb shell am start -n $A.PlayerActivity >/dev/null; sleep 4; shot musik-hell; adb shell input keyevent 85; sleep 2; shot musik-pause; go inicio 3
-go tema-premium:arco 8; go vel:50 5; shot arco-mit; go pref:ar_maint=false 3; go tema-premium:arco 8; go vel:50 5; shot arco-ohne; adb shell input tap 480 250; sleep 4; shot arco-tippen
+go tema-premium:arco 8; go vel:50 5; shot arco-ohne; go tueren:2 0.05; shot tuer-schwingt; sleep 3; shot arco-tuer; go tueren:0 3; adb shell input tap 480 250; sleep 4; shot arco-tippen
 go pref-s:drive_quality=high 2; go navi 25; go vel:50 5; shot navi-frei
 go 'nav-ir:47.5036,16.5045,Oberpullendorf' 20; go vel:50 5; sleep 10; shot navi-abend
 adb shell input tap 1230 168; sleep 8; shot navi-hoch; adb shell input tap 1230 168; sleep 12; shot navi-oben; adb shell input tap 1230 168; sleep 5
 go tema:oscuro 25; go vel:50 5; shot navi-nacht; go navi-zu 3; shot arco-dunkel; go nav-salir 3; go tema:claro 6
+# Kreisverkehr und Abbiegespuren
+echo '16.525376 47.840796' > /tmp/ort; sleep 8; go navi 20; go 'nav-ir:47.5036,16.5045,Oberpullendorf' 22; go vel:30 3; sleep 6; shot navi-kreisverkehr; sleep 1; shot navi-kreisverkehr2; go tema:oscuro 25; go vel:30 6; shot navi-kreisverkehr-nacht; go tema:claro 6; go nav-salir 3
+echo '16.368695 48.202580' > /tmp/ort; sleep 8; go navi 20; go 'nav-ir:48.1850,16.3270,Wien' 25; go vel:30 3; sleep 8; shot navi-spuren; go nav-salir 3; go navi-zu 3
+echo '16.52356 47.84545' > /tmp/ort; sleep 6
+# Der 308 in den übrigen Themes, Türen zu und offen
+for t in '' cobalto aurora; do go "tema-premium:$t" 9; go vel:0 4; shot auto-${t:-normal}; go tueren:3 4; shot auto-${t:-normal}-tuer; go tueren:0 3; done
+go tema:oscuro 7; go tema-premium: 8; shot auto-normal-dunkel; go tema:claro 6; go tema-premium:arco 8
 go ajustes:1 6; shot einstellungen-auto; go inicio 3
 adb shell wm size 720x1280; sleep 15; go vel:50 5; shot arco-hochkant; go navi 25; go vel:50 4; shot navi-hochkant; go navi-zu 3; go tema-premium:cristal 8; go vel:50 5; shot start-hochkant
 kill $GEO

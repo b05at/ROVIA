@@ -145,9 +145,15 @@ object Packs {
         val west = LiveMapView.lon(x / n); val east = LiveMapView.lon((x + 1) / n); val north = LiveMapView.lat(y / n); val south = LiveMapView.lat((y + 1) / n)
         return packs.filter { it.bbox[0] <= east && it.bbox[2] >= west && it.bbox[1] <= north && it.bbox[3] >= south }.map { p ->
             val d = dataOf(p, 14, x, y)
-            DriveScene.Tile(d.roads.roads, d.roads.oneway, d.tile?.water.orEmpty(), d.tile?.parks.orEmpty(), d.tile?.rivers.orEmpty())
+            DriveScene.Tile(d.roads.roads, d.roads.oneway, d.tile?.water.orEmpty(), d.tile?.parks.orEmpty(), d.tile?.rivers.orEmpty(), DriveTurns.rounds(p.graph, x, y))
         }
     }
+
+    /** Linksverkehr, wo die geladenen Karten liegen? (für das Zeichen des Kreisverkehrs) */
+    @JvmStatic fun leftHand(): Boolean = packs.firstOrNull()?.let { leftHandRegion(it.id) } ?: false
+
+    /** Ist die Straße an dieser Stelle eine Einbahn? Dann beginnen die Spuren am linken Rand statt in der Mitte. */
+    internal fun oneWay(lat: Double, lon: Double, heading: Float): Boolean = try { matched(lat, lon, heading)?.let { it.first.graph.oneWay(it.second.half) } ?: false } catch (_: Throwable) { false }
 
     /** Die Straße am Standort: Breite, Länge, Richtung (in Fahrtrichtung), Abstand in Metern. */
     internal fun onRoad(lat: Double, lon: Double, heading: Float): DoubleArray? = matched(lat, lon, heading)?.second?.let { s ->

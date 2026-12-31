@@ -101,24 +101,102 @@ void main(){
   gl_FragColor = vec4(c, a * (1.0 - fog() * 0.8));
 }"""
     val HOUSE_F = HEAD + FRAG + """
-float hs(vec2 n){ return fract(sin(dot(n, vec2(12.9898, 4.1414))) * 4375.85); }
+float hs(vec2 n){ n = mod(n, 89.0); return fract(sin(mod(dot(n, vec2(12.9898, 4.1414)), 6.2832)) * 437.585); }   // kleine Zahlen: große rechnen viele Grafikchips falsch
+float bx(float v, float a, float b, float s){ return smoothstep(a - s, a + s, v) * smoothstep(b + s, b - s, v); }
 void main(){
-  float t = floor(q.z), l = fract(q.z) / 0.9;
-  vec3 b = t < 0.5 ? vec3(1.0,0.66,0.78) : t < 1.5 ? vec3(0.40,0.78,0.84) : t < 2.5 ? vec3(1.0,0.84,0.66) : t < 3.5 ? vec3(0.68,0.56,0.94) : t < 4.5 ? vec3(0.97,0.92,0.90) : vec3(0.50,0.66,0.98);
-  float day = clamp(cGround.r * 4.0, 0.22, 1.0);
+  float t = floor(q.z), l = clamp(fract(q.z) / 0.9, 0.0, 1.0), day = smoothstep(0.02, 0.24, cGround.r);
+  vec3 amb = mix(vec3(0.13, 0.11, 0.25), vec3(0.47, 0.37, 0.62), day), sun = mix(vec3(0.30, 0.22, 0.42), vec3(1.12, 0.80, 0.62), day);
+  vec3 light = mix(amb, sun, l * l * (1.6 - 0.6 * l));
+  float near = smoothstep(190.0, 50.0, dist), s = 0.006 + dist * 0.00035;
   vec3 c;
-  if (q.y < -0.5) c = mix(cTop, cMid, 0.30 + 0.5 * l) * (0.45 + 0.62 * l);
-  else {
-    float lum = clamp(l * 1.15 - 0.1, 0.0, 1.0);
-    c = mix(b * cTop * 1.7, b * mix(vec3(0.80, 0.62, 0.80), vec3(1.0, 0.90, 0.86), lum), 0.18 + 0.72 * lum) * (0.30 + 0.66 * day);
-    vec2 g = vec2(q.x / 2.6, q.y / 2.9), i = floor(g), f = fract(g);
-    float win = step(0.27, f.x) * step(f.x, 0.73) * step(0.34, f.y) * step(f.y, 0.80);
-    float on = step(0.46 + 0.22 * day, hs(i + t));
-    vec3 lit = mix(vec3(1.0, 0.80, 0.44), cNeonA, step(0.90, hs(i * 1.7 + 3.0)));
-    c = mix(c, mix(cTop * 0.75, lit, on), win * smoothstep(230.0, 60.0, dist));
-    c = mix(c, cNeonA, 0.16 * smoothstep(3.0, 0.0, q.y));
+  if (q.y > 59.0) {
+    c = q.y < 60.5 ? vec3(0.86, 0.82, 0.80) : q.y < 61.2 ? vec3(0.27, 0.25, 0.33) : q.y < 61.8 ? vec3(0.90, 0.84, 0.76) : q.y < 62.5 ? vec3(0.42, 0.27, 0.20) : q.y < 63.5 ? vec3(1.0, 0.86, 0.60) : vec3(0.18, 0.56, 0.62);
+    if (q.y < 62.9 || q.y > 63.5) c *= light;
+  } else if (q.y < -0.5) {
+    // Ziegelreihen; Flachdach (t = 3) mit Kies
+    c = t < 0.5 ? vec3(0.50, 0.36, 0.34) : t < 1.5 ? vec3(0.36, 0.34, 0.43) : t < 2.5 ? vec3(0.56, 0.44, 0.36) : vec3(0.52, 0.49, 0.56);
+    if (t < 2.5) {
+      float r = (-q.y - 1.0) / 0.42, row = floor(r);
+      float tile = 0.80 + 0.20 * smoothstep(0.0, 0.55, fract(r)) - 0.12 * step(0.90, fract(q.x / 0.34 + mod(row, 2.0) * 0.5)) + 0.10 * (hs(vec2(row, floor(q.x / 0.34))) - 0.5);
+      c *= mix(0.92, tile, smoothstep(85.0, 20.0, dist));
+    }
+    c *= light * 1.08;
+  } else {
+    c = t < 0.5 ? vec3(0.95, 0.88, 0.76) : t < 1.5 ? vec3(0.93, 0.92, 0.92) : t < 2.5 ? vec3(0.91, 0.75, 0.52) : t < 3.5 ? vec3(0.90, 0.76, 0.74) : t < 4.5 ? vec3(0.68, 0.76, 0.82) : vec3(0.76, 0.69, 0.64);
+    float shop = step(8.0, mod(q.x, 16.0)) * step(q.y, 0.999);
+    vec2 g = vec2(q.x, q.y), i = floor(g), f = fract(g);
+    float nz = hs(floor(g * vec2(9.0, 14.0))) - 0.5;
+    c *= (1.0 + 0.035 * nz * near) * light;
+    c *= 0.80 + 0.20 * smoothstep(0.0, 0.30, q.y);                                 // dunkler am Boden
+    c = mix(c, vec3(0.45, 0.42, 0.48) * light, step(q.y, 0.13));                      // Sockel
+    c = mix(c, c * 1.10, step(0.955, f.y) * step(0.9, q.y) * near);                   // Gesims
+    // Fenster: Rahmen, Sprosse, Bank, Glas mit Himmel oder Licht dahinter
+    float a0 = mix(0.27, 0.06, shop), a1 = mix(0.73, 0.94, shop), b0 = mix(0.30, 0.10, shop), b1 = 0.80;
+    float o = bx(f.x, a0, a1, s) * bx(f.y, b0, b1, s);
+    float gl = bx(f.x, a0 + 0.035, a1 - 0.035, s) * bx(f.y, b0 + 0.035, b1 - 0.035, s) * (1.0 - bx(f.x, 0.485, 0.515, s) * (1.0 - shop)) * (1.0 - bx(f.y, 0.62, 0.64, s) * (1.0 - shop));
+    float sh = step(0.5, hs(vec2(t, floor(q.x / 16.0)))) * (1.0 - shop) * (bx(f.x, 0.12, 0.255, s) + bx(f.x, 0.745, 0.88, s)) * bx(f.y, b0, b1, s);
+    vec3 lad = (hs(vec2(floor(q.x / 16.0), 3.0)) > 0.5 ? vec3(0.22, 0.40, 0.46) : vec3(0.42, 0.34, 0.52)) * (0.86 + 0.14 * step(0.4, fract(f.y * 22.0))) * light;
+    float h1 = hs(i + t * 7.0), on = step(mix(0.52, 0.80, day), h1) + shop * step(0.25, h1);
+    vec3 sky = mix(mix(cTop, cMid, 0.35) * 0.55, mix(cMid, cLow, 0.6) * 0.82, clamp(f.y * 0.9 + 0.25 * f.x - 0.25, 0.0, 1.0) * (0.35 + 0.55 * l));
+    vec3 room = mix(vec3(1.0, 0.74, 0.40), vec3(1.0, 0.90, 0.68), f.y) * (0.72 + 0.28 * hs(i * 2.3)) * (1.0 - 0.25 * step(f.y, 0.46) * step(0.5, hs(i + 9.0)));
+    vec3 far = c; float w = smoothstep(260.0, 90.0, dist);
+    c = mix(c, lad, clamp(sh, 0.0, 1.0) * w);
+    c = mix(c, vec3(0.93, 0.91, 0.92) * light, o * w);
+    c = mix(c, mix(sky, room, clamp(on, 0.0, 1.0) * 0.92), gl * w);
+    c = mix(c, vec3(0.97, 0.94, 0.92) * light * 1.05, bx(f.x, a0 - 0.04, a1 + 0.04, s) * bx(f.y, b0 - 0.045, b0 - 0.005, s) * w * (1.0 - shop));
+    c *= 1.0 - 0.20 * bx(f.x, a0, a1, s) * bx(f.y, b1 - 0.07, b1, s) * w;             // Schatten im Sturz
   }
   gl_FragColor = vec4(mix(c, cLow, fog()), 1.0);
+}"""
+    /** Schatten unter Häusern und Lichtkreis der Straßenlampen. */
+    val SHADE_F = HEAD + FRAG + """
+void main(){
+  float n = 1.0 - smoothstep(0.02, 0.24, cGround.r);
+  float a = q.z < 0.5 ? smoothstep(1.0, 0.62, abs(q.x)) * smoothstep(1.0, 0.62, abs(q.y)) * 0.46 : pow(max(0.0, 1.0 - length(q.xy)), 1.5) * mix(0.30, 0.55, n);
+  gl_FragColor = vec4(q.z < 0.5 ? vec3(0.05, 0.02, 0.10) : vec3(1.0, 0.78, 0.48), a * (1.0 - fog()));
+}"""
+    /** Gehsteig aus Platten. */
+    val WALK_F = HEAD + FRAG + """
+void main(){
+  vec3 c = mix(cGround * 1.55 + 0.05, mix(cMid, cLow, 0.5), 0.14);
+  float g = max(step(0.93, fract(q.x / 1.2)), step(0.94, fract(abs(q.y) * 5.2)));
+  c *= 1.0 - 0.16 * g * smoothstep(70.0, 15.0, dist);
+  gl_FragColor = vec4(mix(c, cLow, fog()), 1.0);
+}"""
+    /** Kreisfahrbahn: Pfeile laufen in Fahrtrichtung um die Insel. */
+    val RING_F = HEAD + FRAG + """
+void main(){
+  float s = smoothstep(12.0, 210.0, dist) * (1.0 - uTop);
+  vec3 c = mix(cRoad * 1.15, mix(cMid, cLow, s), 0.05 + 0.44 * s);
+  float e = abs(q.y), f = fract((q.x + e * 2.2) / 9.0 - uTime * 0.34);
+  float ar = smoothstep(0.02, 0.07, f) * smoothstep(0.30, 0.25, f) * step(e, 0.62);
+  c = mix(c, vec3(1.0, 0.86, 0.52), ar * 0.85);
+  c = mix(c, vec3(0.95, 0.92, 1.0), step(0.90, e) * step(e, 0.95) * 0.8);
+  gl_FragColor = vec4(mix(c, cLow, fog()), 1.0);
+}"""
+    /** Insel: Bordstein, Leuchtkante, Rasen. */
+    val ISLE_F = HEAD + FRAG + """
+void main(){
+  vec3 c = q.z < 0.5 ? vec3(0.62, 0.56, 0.70) * (0.5 + 0.4 * q.y) : q.z < 1.5 ? mix(vec3(1.0, 0.80, 0.36), vec3(1.0, 0.93, 0.70), 0.5 + 0.5 * sin(uTime * 3.0)) : mix(vec3(0.13, 0.36, 0.34), vec3(0.30, 0.56, 0.42), q.y) * (cGround.r < 0.1 ? 0.55 : 1.0);
+  gl_FragColor = vec4(mix(c, cLow, fog()), 1.0);
+}"""
+    /** Spurpfeile und Spurflächen. k: 0 falsche Spur, 1 richtige Spur, 2 Pfeil auf dem Fahrweg, 3 Fläche der richtigen Spur. */
+    val LIVE_F = HEAD + FRAG + """
+void main(){
+  float wave = 0.5 + 0.5 * sin(q.x * 0.16 - uTime * 6.0);
+  vec4 c = q.z < 0.5 ? vec4(0.80, 0.76, 0.90, 0.62) : q.z < 1.5 ? vec4(mix(cPath, vec3(1.0), 0.45 + 0.55 * wave), 1.0) : q.z < 2.5 ? vec4(mix(vec3(0.07, 0.03, 0.20), vec3(0.16, 0.08, 0.42), wave), 1.0) : vec4(cPath, 0.14 + 0.20 * wave);
+  gl_FragColor = vec4(c.rgb, c.a * (1.0 - fog()));
+}"""
+    /** Leuchttafel mit Richtungspfeilen, die nacheinander aufleuchten. u = Nummer, v: −1 Tafel, sonst 0…1 im Pfeil. */
+    val SIGN_F = HEAD + FRAG + """uniform float uShow;
+void main(){
+  if (q.y < -0.5) {
+    vec2 e = vec2(q.x, q.z); float b = max(smoothstep(0.90, 0.96, abs(e.x)), smoothstep(0.84, 0.92, abs(e.y)));
+    gl_FragColor = vec4(mix(vec3(0.07, 0.03, 0.17), vec3(1.0, 0.72, 0.28), b), (0.80 + 0.2 * b) * uShow);
+  } else {
+    float t = fract(uTime * 0.95 - q.x * 0.20), on = smoothstep(0.0, 0.08, t) * smoothstep(0.62, 0.30, t);
+    gl_FragColor = vec4(mix(vec3(0.62, 0.38, 0.10), vec3(1.0, 0.90, 0.55), on), uShow);
+  }
 }"""
     val PLANT_F = HEAD + FRAG + """
 void main(){
