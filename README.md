@@ -11,9 +11,15 @@ Auto-Launcher für Android-Autoradios im Stil moderner Elektroautos: große Kart
 | ![Alben](docs/musik-alben.png) | ![Titelliste](docs/musik-titel.png) |
 | ![Ordner](docs/musik-ordner.png) | ![Offline-Karten](docs/offline-karten.png) |
 
-Theme Arco mit ausgeblendeten Wartungshinweisen; die Karte liegt in der Navigation:
+Theme Arco (Wartungshinweise lassen sich einschalten); die Karte liegt in der Navigation:
 
 ![Theme Arco](docs/arco.png)
+
+Das Auto mit seinen Türen gibt es in jedem Theme:
+
+| | |
+|---|---|
+| ![Klassisch, Tür offen](docs/tueren-klassisch.png) | ![Cobalto, Tür offen](docs/tueren-cobalto.png) |
 
 Hochkant geht auch: [Bild](docs/hochkant.png). Alle Bilder stammen aus dem Android-Emulator; Musik und Cover darin sind erfunden.
 
@@ -31,6 +37,12 @@ Hochkant geht auch: [Bild](docs/hochkant.png). Alle Bilder stammen aus dem Andro
 ## 3D-Navigation
 
 ![3D-Navigation am Abend](docs/navi-abend.png)
+
+Kreisverkehre und Abbiegespuren sind animiert hervorgehoben:
+
+| | |
+|---|---|
+| ![Kreisverkehr](docs/navi-kreisverkehr.png) | ![Abbiegespuren](docs/navi-spuren.png) |
 
 | | |
 |---|---|
