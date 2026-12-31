@@ -16156,11 +16156,12 @@ public class Main extends Activity {
         GradientDrawable sg = new GradientDrawable();
         sg.setShape(GradientDrawable.OVAL);
         if (limitOver) {
-            sg.setColor(0xFFD92B2B);
-            speedSignTv.setTextColor(Color.WHITE);
+            sg.setColor(0xFFFFA51F);   // Orange statt Rot, wie in Arco und in der Navigation
+            sg.setStroke(Math.max(2, (int) (4 * s)), 0xFFC97800);
+            speedSignTv.setTextColor(0xFF181A1F);
         } else {
             sg.setColor(0xFFFDFDFE);
-            sg.setStroke(Math.max(2, (int) (4 * s)), 0xFFD92B2B);
+            sg.setStroke(Math.max(2, (int) (4 * s)), 0xFF3A3F4A);
             speedSignTv.setTextColor(0xFF181A1F);
         }
         speedSignTv.setBackground(sg);

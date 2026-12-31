@@ -41,12 +41,12 @@ go 'nav-ir:47.5036,16.5045,Oberpullendorf' 20; go vel:50 5; sleep 10; shot navi-
 adb shell input tap 1230 168; sleep 8; shot navi-hoch; adb shell input tap 1230 168; sleep 12; shot navi-oben; adb shell input tap 1230 168; sleep 5
 go tema:oscuro 25; go vel:50 5; shot navi-nacht; go navi-zu 3; shot arco-dunkel; go nav-salir 3; go tema:claro 6
 # Kreisverkehr und Abbiegespuren
-echo '16.525376 47.840796' > /tmp/ort; sleep 8; go navi 20; go 'nav-ir:47.5036,16.5045,Oberpullendorf' 22; go vel:30 3; sleep 6; shot navi-kreisverkehr; sleep 1; shot navi-kreisverkehr2; go tema:oscuro 25; go vel:30 6; shot navi-kreisverkehr-nacht; go tema:claro 6; go nav-salir 3
+echo '16.525376 47.840796' > /tmp/ort; sleep 8; go navi 20; go 'nav-ir:47.5036,16.5045,Oberpullendorf' 22; go vel:30 3; sleep 6; shot navi-kreisverkehr; sleep 1; shot navi-kreisverkehr2; go tema:oscuro 8; go navi 20; go vel:30 6; shot navi-kreisverkehr-nacht; go tema:claro 6; go nav-salir 3
 echo '16.368695 48.202580' > /tmp/ort; sleep 8; go navi 20; go 'nav-ir:48.1850,16.3270,Wien' 25; go vel:30 3; sleep 8; shot navi-spuren; go nav-salir 3; go navi-zu 3
 echo '16.52356 47.84545' > /tmp/ort; sleep 6
 # Der 308 in den übrigen Themes, Türen zu und offen
 for t in '' cobalto aurora; do go "tema-premium:$t" 9; go vel:0 4; shot auto-${t:-normal}; go tueren:3 4; shot auto-${t:-normal}-tuer; go tueren:0 3; done
-go tema:oscuro 7; go tema-premium: 8; shot auto-normal-dunkel; go tema:claro 6; go tema-premium:arco 8
+go tema:oscuro 7; go tema-premium: 8; go inicio 4; go vel:50 3; shot auto-normal-dunkel; go tema:claro 6; go tema-premium:arco 8
 go ajustes:1 6; shot einstellungen-auto; go inicio 3
 adb shell wm size 720x1280; sleep 15; go vel:50 5; shot arco-hochkant; go navi 25; go vel:50 4; shot navi-hochkant; go navi-zu 3; go tema-premium:cristal 8; go vel:50 5; shot start-hochkant
 kill $GEO

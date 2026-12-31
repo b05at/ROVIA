@@ -337,7 +337,8 @@ object Packs {
     }
 
     private fun leg(la: Double, lo: Double, ta: Double, to: Double, heading: Float?): Route? {
-        packs.firstOrNull { it.contains(la, lo) && it.contains(ta, to) }?.let { p ->
+        // alle passenden Pakete: der Umriss von Niederösterreich enthält auch Wien
+        for (p in packs) if (p.contains(la, lo) && p.contains(ta, to)) {
             val r = router?.takeIf { it.first == p.id }?.second ?: Router(p.graph).also { it.leftHand = leftHandRegion(p.id); router = p.id to it }
             r.route(la, lo, ta, to, heading).getOrNull()?.let { return it }
         }
