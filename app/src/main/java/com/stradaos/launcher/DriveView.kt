@@ -384,7 +384,7 @@ internal class DriveView(c: Context, private val prefs: SharedPreferences, priva
         turnTo.text = if (Nav.offlineOffRoute) I18n.t("Sin conexión · vuelve a la ruta") else st?.instruction?.let { I18n.t(it) } ?: r.destName.orEmpty()
         turnTo.maxWidth = min(d(330), max(d(150), (width * .42f).toInt()))
         val ln = st?.lanes
-        lanes.visibility = if (ln != null && ln.isNotEmpty() && Nav.distToStepM < 1200) { lanes.setLanes(ln); VISIBLE } else GONE
+        lanes.visibility = if (ln != null && ln.isNotEmpty() && Nav.distToStepM < 1200) { lanes.setLanes(ln); val lw = d(40) * ln.size; if (lanes.layoutParams.width != lw) lanes.layoutParams = lanes.layoutParams.apply { width = lw }; VISIBLE } else GONE
         bar.setPadding(d(16), d(7), d(8), d(7))
         barMain.text = Nav.fmtEta(context, Nav.remDurS, Nav.remDistM, mph)
         barSub.text = r.destName.orEmpty(); barSub.maxWidth = d(220); barSub.visibility = if (r.destName.isNullOrEmpty()) GONE else VISIBLE
@@ -759,6 +759,8 @@ internal class DriveView(c: Context, private val prefs: SharedPreferences, priva
                 o[0] = ((l.px(a) - tcx) * tm).toFloat(); o[1] = ((l.py(a) - tcy) * tm).toFloat()
                 val dx = l.px(a + 1.2) - l.px(a - 1.2); val dy = l.py(a + 1.2) - l.py(a - 1.2); val q = hypot(dx, dy)
                 if (q < 1e-13) { o[2] = 0f; o[3] = -1f } else { o[2] = (dx / q).toFloat(); o[3] = (dy / q).toFloat() }
+                // vor dem Anfang der Route geradeaus weiter
+                if (a < 1.5) { val u = l.px(6.0) - l.px(0.0); val w = l.py(6.0) - l.py(0.0); val e = hypot(u, w); if (e > 1e-13) { o[2] = (u / e).toFloat(); o[3] = (w / e).toFloat(); if (a < 0) { o[0] += o[2] * a.toFloat(); o[1] += o[3] * a.toFloat() } } }
             }
         }
 
