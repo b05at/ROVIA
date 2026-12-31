@@ -171,6 +171,7 @@ internal class DriveView(c: Context, private val prefs: SharedPreferences, priva
     private val speed = Speed(c)
     private val turnBox = LinearLayout(c); private val turnIc = Nav.ManeuverView(c); private val turnDist = tv(34f, ink, true); private val turnTo = tv(17f, soft, false)
     private val lanes = Nav.LaneStripView(c)
+    private val EXIT = Regex("(?:salida|exit) (\\d+)", RegexOption.IGNORE_CASE)
     private val round = Round(c)
     /** Richtung der Ausfahrt aus dem nächsten Kreisverkehr gegenüber der Einfahrt in Grad (rechts positiv). */
     @Volatile private var roundTurn = Float.NaN
@@ -200,7 +201,7 @@ internal class DriveView(c: Context, private val prefs: SharedPreferences, priva
         turnBox.addView(turnIc, LinearLayout.LayoutParams(d(58), d(58)))
         round.visibility = GONE; turnBox.addView(round, LinearLayout.LayoutParams(d(76), d(76)))
         val col = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; setPadding(d(14), 0, 0, 0) }
-        turnDist.typeface = italic; turnTo.maxLines = 2; turnTo.setSingleLine(false); turnTo.ellipsize = TextUtils.TruncateAt.END
+        turnDist.typeface = italic; turnTo.setSingleLine(false); turnTo.maxLines = 2; turnTo.maxWidth = d(330); turnTo.ellipsize = TextUtils.TruncateAt.END
         col.addView(turnDist); col.addView(turnTo)
         lanes.setColors(ink, 0x66CDB9DD, 0x00000000)
         col.addView(lanes, LinearLayout.LayoutParams(-2, d(34)).apply { topMargin = d(6) })
@@ -319,7 +320,6 @@ internal class DriveView(c: Context, private val prefs: SharedPreferences, priva
             if (exit.isNotEmpty()) { p.color = ink; p.textAlign = Paint.Align.CENTER; p.typeface = Typeface.DEFAULT_BOLD; p.textSize = w * .27f; c.drawText(exit, x, y - (p.ascent() + p.descent()) / 2, p) }
         }
     }
-    private val EXIT = Regex("(?:salida|exit) (\\d+)", RegexOption.IGNORE_CASE)
 
     // ── von außen ──
 
@@ -382,7 +382,6 @@ internal class DriveView(c: Context, private val prefs: SharedPreferences, priva
         if (ring) round.exit = EXIT.find(st?.instruction.orEmpty())?.groupValues?.get(1).orEmpty()
         turnDist.text = if (Nav.rerouting) I18n.t("Recalculando…") else Nav.fmtStepDist(if (Nav.offlineOffRoute) Nav.offRouteM else Nav.distToStepM, mph)
         turnTo.text = if (Nav.offlineOffRoute) I18n.t("Sin conexión · vuelve a la ruta") else st?.instruction?.let { I18n.t(it) } ?: r.destName.orEmpty()
-        turnTo.maxWidth = min(d(330), max(d(150), (width * .42f).toInt()))
         val ln = st?.lanes
         lanes.visibility = if (ln != null && ln.isNotEmpty() && Nav.distToStepM < 1200) { lanes.setLanes(ln); val lw = d(40) * ln.size; if (lanes.layoutParams.width != lw) lanes.layoutParams = lanes.layoutParams.apply { width = lw }; VISIBLE } else GONE
         bar.setPadding(d(16), d(7), d(8), d(7))
