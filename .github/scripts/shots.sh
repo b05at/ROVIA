@@ -8,7 +8,7 @@ adb shell settings put system time_12_24 24; adb shell wm size 1280x720; adb she
 adb push musik /sdcard/Music/ >/dev/null
 adb install -r -g rovia.apk | tail -1
 adb shell cmd notification allow_listener $A.MediaListener
-( while true; do adb emu geo fix 16.5234 47.8456 180 9 27 >/dev/null 2>&1; sleep 2; done ) & GEO=$!
+( while true; do adb emu geo fix 16.52356 47.84545 180 9 27 >/dev/null 2>&1; sleep 2; done ) & GEO=$!
 adb logcat -c
 go saltar 14; go idioma:de 8; go unidad:kmh 3; go pref:hide_navbar=true 4
 go karten:AT:at-burgenland,at-niederosterreich,at-wien 5

@@ -304,7 +304,7 @@ internal class DriveView(c: Context, private val prefs: SharedPreferences, priva
                 val has = Packs.contains(la, lo)
                 if (Nav.active == null) {
                     // ohne Route auf die Straße rücken, damit das Auto nicht daneben fährt
-                    if (sn != null && sn[3] < 22) motion.fix(LiveMapView.wx(sn[1]), LiveMapView.wy(sn[0]), if (br.isNaN() && !motion.x.isNaN()) h else Math.toRadians(sn[2]).toFloat(), v, at)
+                    if (sn != null && sn[3] < 25) motion.fix(LiveMapView.wx(sn[1]), LiveMapView.wy(sn[0]), if (br.isNaN() && !motion.x.isNaN()) h else Math.toRadians(sn[2]).toFloat(), v, at)
                     else motion.fix(LiveMapView.wx(lo), LiveMapView.wy(la), h, v, at)
                 }
                 ui.post {
