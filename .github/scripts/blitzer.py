@@ -30,7 +30,7 @@ def diff(a, b): return abs((a - b + 180) % 360 - 180)
 def kmh(t):
     m = re.match(r'\s*(\d+)', t.get('maxspeed', '') or ''); return int(m.group(1)) if m and int(m.group(1)) <= 160 else 0
 
-def near(p, ways):
+def near(p, ways, dr=None):
     """Nächste Straße: (Abstand, Richtung der Linie, Tags, Knoten liegt darauf)"""
     best = None
     k = 111320 * math.cos(math.radians(p[0]))
@@ -43,6 +43,8 @@ def near(p, ways):
             vx, vy = cx - ax, cy - ay; l = vx * vx + vy * vy
             if l < .01: continue
             u = max(0, min(1, -(ax * vx + ay * vy) / l)); d = math.hypot(ax + vx * u, ay + vy * u)
+            if d > 30: continue
+            if dr is not None and min(diff(dr, math.degrees(math.atan2(vx, vy))), 180 - diff(dr, math.degrees(math.atan2(vx, vy)))) > 50: d += 20   # Querstraße
             if best is None or d < best[0]: best = (d, math.degrees(math.atan2(vx, vy)) % 360, w['tags'])
     return best
 
@@ -61,12 +63,16 @@ for cc in LAND:
     pos = lambda i: (nodes[i]['lat'], nodes[i]['lon'])
     row = []; used = set()
     def add(art, p, v, dr, ende=None):
-        w = near(p, ways)
+        if art == 'S' and dr is None: dr = brg(p, ende)
+        w = near(p, ways, dr)
         ax, strasse = -1, ''
-        if w and w[0] < 30:
+        if w:
             ax = w[1]; t = w[2]; strasse = (t.get('ref') or t.get('name') or '').split(';')[0]
             v = v or kmh(t)
             if dr is None and (t.get('oneway') == 'yes' or t.get('highway') == 'motorway' or t.get('junction') == 'roundabout'): dr = ax
+            if dr is not None:   # entlang der Straße ausrichten
+                for x in (ax, (ax + 180) % 360):
+                    if diff(x, dr) <= 60: dr = x
         for r in row:   # dieselbe Anlage doppelt eingetragen
             if r[0] == art and art != 'S' and dist(r[1], p) < 30 and (r[3] is None or dr is None or diff(r[3], dr) < 60):
                 if r[2] == 0: r[2] = v
