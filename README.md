@@ -32,7 +32,17 @@ Hochkant geht auch: [Bild](docs/hochkant.png). Alle Bilder stammen aus dem Andro
 - **MP3-Player** für den USB-Stick: Titel, Alben, Interpreten, Ordner, Suche und Cover.
 - **UKW-Radio** über den eingebauten Tuner und die angeschlossene Antenne, ohne Internet.
 - **Offline-Karten** je Bundesland mit Suche und Navigation.
+- **Radarwarner**: warnt vor festen Blitzern, Rotlichtblitzern und Abschnittskontrollen, auch ohne Route, ohne Internet und hinter anderen Apps.
 - Außerdem aus StradaOS: OBD, Wartung, Wetter, Bluetooth und App-Leiste.
+
+## Radarwarner
+
+| | |
+|---|---|
+| ![Warnung auf dem Startbildschirm](docs/radar.png) | ![Warnung in der Navigation](docs/radar-navi.png) |
+| ![Abschnittskontrolle mit Durchschnitt](docs/radar-abschnitt.png) | ![App mit Blitzern in der Nähe](docs/radar-app.png) |
+
+Die Standorte stammen aus OpenStreetMap (ODbL) und werden jede Woche im Zweig `daten` erneuert. Enthalten sind Österreich, Ungarn, Tschechien, Slowenien, Kroatien und Italien. Länder wie Deutschland, die Schweiz, die Slowakei und Frankreich, in denen solche Warnungen verboten sind, fehlen absichtlich. Mobile Blitzer kennt ROVIA nicht. Ob die Nutzung erlaubt ist, prüfst du bitte selbst für dein Land.
 
 ## 3D-Navigation
 

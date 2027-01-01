@@ -20,3 +20,5 @@ Geändert am 30. Dezember 2026 durch b05at: neues Theme, eigener MP3-Player, Rad
 Name und eigene Updates. Die Bezahl-Themes von StradaOS sind nicht auswählbar; wer sie möchte, bekommt sie beim Original.
 
 ROVIA ist ein eigenständiges Projekt und hat nichts mit Tesla, StradaOS oder LiteDash als Marken zu tun.
+
+Blitzer-Standorte (app/src/main/assets/blitzer.tsv, Zweig «daten»): © OpenStreetMap-Mitwirkende, Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright
