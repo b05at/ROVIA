@@ -96,6 +96,16 @@
         <activity android:name="com.stradaos.launcher.MapsActivity" android:label="@string/maps_label" android:launchMode="singleTask" android:exported="false"
             android:screenOrientation="unspecified"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize"/>
+        <!-- ROVIA: Radarwarner aus Ortsdaten, läuft ohne Route und ohne Internet -->
+        <activity android:name="com.stradaos.launcher.RadarActivity" android:label="@string/radar_label" android:icon="@drawable/ic_radar" android:launchMode="singleTask" android:exported="true"
+            android:screenOrientation="unspecified"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <service android:name="com.stradaos.launcher.RadarService" android:exported="false"/>
         <service android:name="com.stradaos.launcher.PlayerService" android:exported="false"/>
         <receiver android:name="com.stradaos.launcher.PlayerButtons" android:exported="true">
             <intent-filter android:priority="50">

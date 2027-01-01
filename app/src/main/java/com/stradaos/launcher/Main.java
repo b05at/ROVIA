@@ -524,6 +524,7 @@ public class Main extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (RadarService.ui == rvRadarUi) { RadarService.ui = null; RadarService.front = false; }
         if (drive != null) { drive.destroy(); drive = null; }
         PlayerService.unwatch(rvPlayer);
         RadioLink.stop(rvRadio);
@@ -576,6 +577,7 @@ public class Main extends Activity {
         trialPollNow();   // 2.51: volvió del navegador o del celular con la prueba pedida
         resumed = true;
         front = true;
+        rvRadarFront(true);
         if (winHeld) {
             winHeld = false;
             if (winShown && SDK < 29 && SystemClock.elapsedRealtime() - winTouchAt > 1200) { h.removeCallbacks(winClosed); h.postDelayed(winClosed, 900); }
@@ -790,6 +792,7 @@ public class Main extends Activity {
         resumed = false;
         if (drive != null) drive.pause();
         front = false;
+        rvRadarFront(false);
         if (videoCard != null) videoCard.onPause();
         Obd.removeListener(obdWatch);
         if (obdDlg != null) obdDlg.stopDiscovery();
@@ -1246,6 +1249,7 @@ public class Main extends Activity {
                 else if (v.startsWith("tueren:")) { Doors.open = Integer.parseInt(v.substring(7)); rvDoors(Doors.open); }
                 else if (v.startsWith("pref-s:")) { int e = v.indexOf('='); prefs.edit().putString(v.substring(7, e), v.substring(e + 1)).apply(); }
                 else if ("navi".equals(v)) openDrive();
+                else if (v.startsWith("radar-demo:")) { String[] q = v.split(":"); RadarService.demo(q[1].charAt(0), Integer.parseInt(q[2]), Integer.parseInt(q[3]), Integer.parseInt(q[4]), q.length > 5 ? q[5] : ""); }
                 else if ("navi-zu".equals(v)) closeDrive();
                 else if ("karten-seite".equals(v)) startActivity(new Intent(Main.this, MapsActivity.class));
                 else if (v.startsWith("nav-ir:")) {
@@ -2061,7 +2065,51 @@ public class Main extends Activity {
         attachVehicle();
         attachPhone();
         if (nav3) openDrive();
+        rvRadarPaint();
         winSoon(160);
+    }
+
+    // ── Radarwarner: Anzeige über jedem Theme und der 3D-Navigation (die Arbeit macht RadarService) ──
+    private RadarView rvRadar;
+    private final RadarService.Ui rvRadarUi = new RadarService.Ui() { public void onRadar() { rvRadarPaint(); } };
+
+    private void rvRadarFront(boolean on) {
+        if (on) RadarService.ui = rvRadarUi;
+        RadarService.front = on;
+        if (on) RadarService.sync(this);
+        RadarService.changed();
+    }
+
+    private void rvRadarPaint() {
+        if (root == null || root.getWidth() <= 0) return;
+        RadarService.miles = useMph();
+        Radar r = RadarService.radar;
+        boolean al = r.ahead != null || r.section != null, on = RadarService.on(this) && (RadarService.running || RadarService.demo);
+        if (!on || !al && (settingsView != null || !prefs.getBoolean("radar_icon", true))) { if (rvRadar != null) rvRadar.setVisibility(View.GONE); return; }
+        if (rvRadar == null || rvRadar.getParent() != root || rvRadar.s != s) {
+            if (rvRadar != null && rvRadar.getParent() instanceof ViewGroup) ((ViewGroup) rvRadar.getParent()).removeView(rvRadar);
+            rvRadar = new RadarView(this, s);
+            rvRadar.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { rvRadarOpen(); } });
+            root.addView(rvRadar, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+        }
+        boolean warn = al && speedWarnTv != null && speedWarnTv.getVisibility() == View.VISIBLE && speedWarnTv.getParent() == root;
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) rvRadar.getLayoutParams();
+        int top = Math.round((warn ? 124 : 8) * s);
+        if (lp.topMargin != top) { lp.topMargin = top; rvRadar.setLayoutParams(lp); }
+        boolean was = rvRadar.alert();
+        rvRadar.gps(lastOk || RadarService.demo);
+        rvRadar.show(r, useMph());
+        rvRadar.setVisibility(View.VISIBLE);
+        if (al && !was) { rvRadar.bringToFront(); if (RadarService.radar.ahead != null && idleView != null) rvRadar.bringToFront(); }
+    }
+
+    private void rvRadarOpen() { startActivity(new Intent(this, RadarActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+
+    private void rvRadarRows(LinearLayout body) {
+        LinearLayout c = section(body, Rovia.t("Radarwarner", "Speed camera alert"));
+        toggle(c, Rovia.t("Vor festen Blitzern warnen", "Warn about fixed speed cameras"), Rovia.t("Läuft immer mit, ohne Route, ohne Internet und hinter anderen Apps", "Always running, without a route, without internet and behind other apps"), RadarService.on(this),
+            new IntCb() { public void on(int i) { prefs.edit().putBoolean("radar_on", i == 1).apply(); RadarService.sync(Main.this); rvRadarPaint(); showSettings(settingsCat); } });
+        row(c, Rovia.t("Öffnen", "Open"), Rovia.t("Ton oder Sprache, Blitzer in der Nähe, Daten aktualisieren", "Sound or voice, cameras nearby, update data"), null, new Runnable() { public void run() { rvRadarOpen(); } });
     }
 
     // ── Navigation in 3D (Vollbild über dem Startbildschirm) ──
@@ -2081,6 +2129,7 @@ public class Main extends Activity {
         });
         root.addView(drive, new FrameLayout.LayoutParams(-1, -1));
         if (resumed) drive.resume();
+        if (rvRadar != null) rvRadar.bringToFront();
         immersive();
         if (Double.isNaN(wLat) || Double.isNaN(wLon)) seedLastLocation();
         if (!Double.isNaN(wLat) && !Double.isNaN(wLon)) {
@@ -15993,6 +16042,7 @@ public class Main extends Activity {
     private void setGps(boolean ok, float kmh) {
         lastKmh = kmh;
         lastOk = ok;
+        if (rvRadar != null) rvRadar.gps(ok);
         if (!ok && speedTv != null) lastFix = 0;
         showSpeed();
     }
@@ -16186,7 +16236,7 @@ public class Main extends Activity {
         }
         boolean warn = speedWarnTv != null && speedWarnTv.getVisibility() == View.VISIBLE && speedWarnTv.getParent() == root;
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) roadAlertTv.getLayoutParams();
-        int top = Math.round((warn ? 126 : 64) * s);
+        int top = Math.round(((warn ? 126 : 64) + (rvRadar != null && rvRadar.alert() && rvRadar.getVisibility() == View.VISIBLE ? warn ? 90 : 38 : 0)) * s);
         if (lp.topMargin != top) { lp.topMargin = top; roadAlertTv.setLayoutParams(lp); }
         boolean mph = useMph();
         String txt = "⚠ " + I18n.t(RoadInfo.label(a.type));
@@ -18450,6 +18500,7 @@ public class Main extends Activity {
     private int settingsPendingY = -1;   // posición por restaurar en una página que aún no se ha acomodado
 
     private void closeSettings() {
+        h.post(new Runnable() { public void run() { rvRadarPaint(); } });
         settingsCat = -1;
         styleTab = -1;
         styleFlip.clear();
@@ -19909,6 +19960,7 @@ public class Main extends Activity {
         String manual = prefs.getString("city_manual", "");
         row(w, "Ciudad", "Vacío = automática por GPS", manual.length() > 0 ? manual : (weatherNow != null && weatherNow.city != null ? weatherNow.city + " (GPS)" : "Automática"),
             edit("city_manual", "Ciudad (vacío = automática por GPS)", ""));
+        rvRadarRows(body);
         rvDriveRows(body);
         LinearLayout mo = section(body, "Mapa");
         LinearLayout ml = mo, nv = mo;

@@ -285,7 +285,7 @@ final class RoadInfo {
 
     private static boolean enabled(SharedPreferences sp, int type) {
         switch (type) {
-            case CAM: return sp.getBoolean("ra_cam", true);
+            case CAM: return sp.getBoolean("ra_cam", true) && !sp.getBoolean("radar_on", true);   // sonst meldet der Radarwarner
             case RAIL: return sp.getBoolean("ra_rail", true);
             case BUMP: return sp.getBoolean("ra_bump", true);
             case TOLL: return sp.getBoolean("ra_toll", false);

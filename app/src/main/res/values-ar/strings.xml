@@ -6,4 +6,5 @@
     <string name="player_label">ROVIA Music</string>
     <string name="radio_label">ROVIA Radio</string>
     <string name="maps_label">Offline maps</string>
+    <string name="radar_label">Speed cameras</string>
 </resources>

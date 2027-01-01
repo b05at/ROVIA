@@ -2273,7 +2273,7 @@ public class Nav {
         Camera foundCam = null;
         int foundCamIdx = -1;
         double foundCamDist = 0;
-        boolean camOn = sp != null && sp.getBoolean("nav_speed_cams", false);
+        boolean camOn = sp != null && sp.getBoolean("nav_speed_cams", false) && !sp.getBoolean("radar_on", true);   // sonst meldet der Radarwarner
         if (camOn && !r.cameras.isEmpty()) {
             for (int ci = 0; ci < r.cameras.size(); ci++) {
                 Camera cam = r.cameras.get(ci);
