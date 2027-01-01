@@ -1,0 +1,3 @@
+  * ServiceRecord{7511893 u0 at.b05.rovia.debug/com.stradaos.launcher.RadarService}
+    intent={cmp=at.b05.rovia.debug/com.stradaos.launcher.RadarService}
+    isForeground=true foregroundId=7313 foregroundNoti=Notification(channel=pantalla shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x62 color=0x00000000 vis=PRIVATE)
