@@ -78,7 +78,7 @@ final class Radar {
     double avg, left;                // Abschnitt: Durchschnitt km/h, Meter Luftlinie bis zum Ende
     float kmh;
     double heading = Double.NaN;
-    private double driven, pla = Double.NaN, plo, hla = Double.NaN, hlo;
+    private double track = Double.NaN, driven, pla = Double.NaN, plo, hla = Double.NaN, hlo;
     private long began, pt, avgAt;
 
     boolean tooFast() {
@@ -86,7 +86,7 @@ final class Radar {
         return ahead != null && ahead.kmh > 0 && kmh > ahead.kmh + 2;
     }
 
-    void reset() { ahead = section = null; pla = hla = Double.NaN; heading = Double.NaN; }
+    void reset() { ahead = section = null; pla = hla = track = heading = Double.NaN; }
 
     /** Ein neuer Ort. t in ms (läuft nur vorwärts), bearing NaN = unbekannt. Antwort: was sich zu melden lohnt. */
     int step(double la, double lo, float v, float bearing, long t) {
@@ -97,9 +97,11 @@ final class Radar {
         pla = la; plo = lo; pt = t;
         kmh = v;
         // Fahrtrichtung: vom GPS, sonst aus der Bewegung
-        if (!Float.isNaN(bearing) && v > 6) { heading = bearing; hla = la; hlo = lo; }
-        else if (Double.isNaN(hla)) { hla = la; hlo = lo; }
-        else if (dist(hla, hlo, la, lo) > 12) { heading = brg(hla, hlo, la, lo); hla = la; hlo = lo; }
+        if (Double.isNaN(hla)) { hla = la; hlo = lo; }
+        else if (dist(hla, hlo, la, lo) > 12) { track = brg(hla, hlo, la, lo); hla = la; hlo = lo; }
+        // manche Radios melden immer Norden: passt der GPS-Kurs nicht zur Bewegung, zählt die Bewegung
+        if (!Float.isNaN(bearing) && v > 6 && (Double.isNaN(track) ? bearing != 0 : diff(bearing, track) < 50)) heading = bearing;
+        else if (!Double.isNaN(track)) heading = track;
         if (d == null) return NONE;
         int ev = NONE;
         if (section != null) ev |= inside(la, lo, v, moved, dt, t);

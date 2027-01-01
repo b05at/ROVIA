@@ -2094,7 +2094,9 @@ public class Main extends Activity {
         }
         boolean warn = al && speedWarnTv != null && speedWarnTv.getVisibility() == View.VISIBLE && speedWarnTv.getParent() == root;
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) rvRadar.getLayoutParams();
-        int top = Math.round((warn ? 124 : 8) * s);
+        boolean tall = root.getHeight() > root.getWidth();
+        int top = Math.round((warn ? 124 : al && drive != null && Nav.active != null ? 124 : 8) * s);   // in der Navigation unter das Abbiegefeld
+        rvRadar.setTranslationX(!al && tall && drive == null ? root.getWidth() * 0.13f : 0);   // hochkant reicht das Wetter bis zur Mitte
         if (lp.topMargin != top) { lp.topMargin = top; rvRadar.setLayoutParams(lp); }
         boolean was = rvRadar.alert();
         rvRadar.gps(lastOk || RadarService.demo);
