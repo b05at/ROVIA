@@ -1,0 +1,20 @@
+name: Blitzer-Daten
+# Holt einmal pro Woche die festen Blitzer aus OpenStreetMap und legt sie im Zweig «daten» ab; ROVIA lädt sie von dort.
+on:
+  schedule: [ { cron: '23 3 * * 1' } ]
+  workflow_dispatch:
+  push:
+    branches: [ main, shots/1 ]
+    paths: [ .github/scripts/blitzer.py, .github/workflows/blitzer.yml ]
+permissions:
+  contents: write
+jobs:
+  daten:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir neu && python3 .github/scripts/blitzer.py neu/blitzer.tsv && wc neu/blitzer.tsv
+      - run: |
+          cd neu && git init -q -b daten && git add . && git -c user.name=ROVIA -c user.email=actions@github.com commit -qm "Blitzer $(date +%F)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" daten
